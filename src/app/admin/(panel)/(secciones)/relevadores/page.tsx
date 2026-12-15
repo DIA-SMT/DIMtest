@@ -75,7 +75,7 @@ export default async function Relevadores() {
                         {r.ejecuciones > 0 ? (
                           <span className="text-xs text-texto-secundario">Tiene pruebas: se conserva</span>
                         ) : r.sugerencias > 0 ? (
-                          <span className="text-xs text-texto-secundario">Dejó sugerencias: se conserva</span>
+                          <span className="text-xs text-texto-secundario">Dejó sugerencias o mensajes: se conserva</span>
                         ) : (
                           <BorrarRelevador id={r.id} nombre={r.nombre} />
                         )}

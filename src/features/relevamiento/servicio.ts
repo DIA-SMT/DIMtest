@@ -4,7 +4,7 @@ import type { Consulta } from "@/lib/db";
 import { estadoPrueba, type EstadoPrueba } from "@/domain/estado-prueba";
 import { claveNombre, normalizarNombre } from "@/domain/nombres";
 import type { Prioridad } from "@/domain/prioridades";
-import { requiereExplicacion, type Resultado } from "@/domain/resultados";
+import { NOMBRE_RESULTADO, requiereExplicacion, type Resultado } from "@/domain/resultados";
 import { ErrorDominio } from "@/lib/errores";
 
 // ---------------------------------------------------------------------------
@@ -112,14 +112,15 @@ export type BorradoRelevador =
  * Borra un relevador que **no registró ninguna prueba** (por ejemplo, alguien del equipo que
  * entró a mirar el portal): sus sesiones, su reserva vigente y su perfil. Si registró pruebas,
  * no se borra: el historial es solo inserción y cada ejecución apunta a su perfil. Tampoco si
- * dejó sugerencias: son suyas y el equipo las está mirando.
+ * dejó sugerencias o mensajes de seguimiento (D-019): son suyos y el equipo los está mirando.
  */
 export async function borrarRelevador(q: Consulta, id: string): Promise<BorradoRelevador> {
   // Bloquea la fila: una ejecución nueva de esta persona espera a que termine el borrado (y después falla).
   const [r] = await q<{ ejecuciones: number; incidencias: number; sugerencias: number }>(
     `select (select count(*)::int from ejecuciones e where e.relevador_id = r.id) as ejecuciones,
             (select count(*)::int from incidencias i where i.reportada_por_relevador_id = r.id) as incidencias,
-            (select count(*)::int from sugerencias s where s.relevador_id = r.id) as sugerencias
+            (select count(*)::int from sugerencias s where s.relevador_id = r.id)
+              + (select count(*)::int from mensajes_seguimiento m where m.relevador_id = r.id) as sugerencias
        from relevadores r where r.id = $1 for update`,
     [id],
   );
@@ -127,6 +128,7 @@ export async function borrarRelevador(q: Consulta, id: string): Promise<BorradoR
   if (r.ejecuciones > 0 || r.incidencias > 0) return { tipo: "con_pruebas", ejecuciones: r.ejecuciones };
   if (r.sugerencias > 0) return { tipo: "con_sugerencias", sugerencias: r.sugerencias };
   await q("delete from reservas where relevador_id = $1", [id]);
+  await q("delete from seguimiento_vistos where relevador_id = $1", [id]);
   const sesiones = await q("delete from sesiones_relevador where relevador_id = $1 returning id", [id]);
   await q("delete from relevadores where id = $1", [id]);
   return { tipo: "borrado", sesiones: sesiones.length };
@@ -560,6 +562,22 @@ export async function guardarEjecucion(q: Consulta, quien: Quien, d: DatosEjecuc
        values ($1, 'revalidacion', $2, $3, $4)`,
       [r.incidencia_id, d.resultado, d.observaciones.trim().slice(0, 4000), `${quien.nombre} (relevador)`],
     );
+    // Sigue fallando: la incidencia corregida se reabre sola (D-019). «No probado» no dice nada
+    // de la corrección, así que la deja esperando otra prueba en manos del equipo.
+    if (d.resultado === "no_funciona" || d.resultado === "parcial") {
+      const reabierta = await q(
+        `update incidencias set estado = 'reabierta', cerrada_at = null, actualizada_at = now()
+          where id = $1 and estado = 'corregida' returning id`,
+        [r.incidencia_id],
+      );
+      if (reabierta.length) {
+        await q(
+          `insert into incidencia_eventos (incidencia_id, tipo, valor_anterior, valor_nuevo, comentario, usuario_nombre)
+           values ($1, 'estado', 'corregida', 'reabierta', $2, 'DIM360 (automático)')`,
+          [r.incidencia_id, `Se reabrió sola: la nueva prueba de ${quien.nombre} dio «${NOMBRE_RESULTADO[d.resultado]}».`],
+        );
+      }
+    }
   }
 
   await q("delete from reservas where prueba_codigo = $1 and relevador_id = $2", [d.codigo, quien.relevadorId]);

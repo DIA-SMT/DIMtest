@@ -34,6 +34,10 @@ const ERRORES: Record<string, string> = {
   sugerencia_inexistente: "Esa sugerencia no existe.",
   falta_respuesta_sugerencia: "Para descartarla, contale a quien la propuso por qué no va por ahora.",
   modulo_inexistente: "Ese módulo no existe en el catálogo.",
+  // Seguimiento (D-019)
+  falta_mensaje: "Escribí el mensaje (hasta 2000 caracteres).",
+  mensajes_limite: "Mandaste muchos mensajes seguidos. Esperá un rato y probá de nuevo.",
+  expediente_inexistente: "Ese seguimiento no existe o ya no está disponible.",
   whatsapp_invalido: "Escribí el número con el código de país, por ejemplo +54 9 381 555 1234.",
 };
 

@@ -8,33 +8,35 @@ import { esEstadoSugerencia, ESTADO_SUGERENCIA_RELEVADOR, ESTADOS_SUGERENCIA, NO
 import { ESTADO_INICIAL, type EstadoAccion } from "@/lib/accion";
 import { responderSugerenciaAccion } from "../actions";
 
-/** Panel: cambiar el estado de una sugerencia y contestarle a quien la propuso. */
-export function FormRespuestaSugerencia({ numero, estado, respuesta }: { numero: number; estado: EstadoSugerencia; respuesta: string }) {
+/** Panel: cambiar el estado de una sugerencia y dejarle un mensaje a quien la propuso (D-019). */
+export function FormRespuestaSugerencia({ numero, estado }: { numero: number; estado: EstadoSugerencia }) {
   const [r, enviar] = useActionState<EstadoAccion, FormData>(responderSugerenciaAccion, ESTADO_INICIAL);
   // Después de cada envío React reinicia el formulario, y un <select> ya montado no toma un
   // defaultValue nuevo: los campos se vuelven a montar con lo guardado o, si hubo error, con lo elegido.
   const v = r.valores;
   const inicial = {
     estado: esEstadoSugerencia(v?.estado) ? v.estado : estado === "nueva" ? "en_evaluacion" : estado,
-    respuesta: v?.respuesta ?? respuesta,
+    mensaje: v?.mensaje ?? "",
   };
   return (
     <form action={enviar} className="space-y-3">
       <input type="hidden" name="numero" value={numero} />
-      {r.error ? <Aviso tipo="error">{r.errores?.respuesta ?? r.error}</Aviso> : null}
+      <input type="hidden" name="estado_actual" value={estado} />
+      {r.error ? <Aviso tipo="error">{r.errores?.mensaje ?? r.error}</Aviso> : null}
       {r.ok && r.mensaje ? <Aviso tipo="exito">{r.mensaje}</Aviso> : null}
-      <Campos key={`${estado}|${respuesta}|${v ? JSON.stringify(v) : ""}`} numero={numero} inicial={inicial} error={r.errores?.respuesta} />
+      <Campos key={`${estado}|${v ? JSON.stringify(v) : ""}`} numero={numero} actual={estado} inicial={inicial} error={r.errores?.mensaje} />
       <BotonEnviar className={CLASE_BOTON_COMPACTO}>
         <Save aria-hidden="true" className="size-3.5" />
-        Guardar
+        Guardar y enviar
       </BotonEnviar>
     </form>
   );
 }
 
-function Campos({ numero, inicial, error }: { numero: number; inicial: { estado: EstadoSugerencia; respuesta: string }; error?: string }) {
+function Campos({ numero, actual, inicial, error }: { numero: number; actual: EstadoSugerencia; inicial: { estado: EstadoSugerencia; mensaje: string }; error?: string }) {
   const [elegido, setElegido] = useState<EstadoSugerencia>(inicial.estado);
-  const id = `respuesta-${numero}`;
+  const id = `mensaje-${numero}`;
+  const exigeMensaje = elegido === "descartada" && actual !== "descartada";
   return (
     <div className="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
       <Campo id={`estado-${numero}`} etiqueta="Estado">
@@ -56,15 +58,15 @@ function Campos({ numero, inicial, error }: { numero: number; inicial: { estado:
           El relevador ve: «{ESTADO_SUGERENCIA_RELEVADOR[elegido]}»
         </p>
       </Campo>
-      <Campo id={id} etiqueta="Respuesta para quien la propuso" obligatorio={elegido === "descartada"} error={error}>
+      <Campo id={id} etiqueta="Mensaje para quien la propuso" obligatorio={exigeMensaje} error={error}>
         <textarea
           id={id}
-          name="respuesta"
+          name="mensaje"
           rows={3}
           maxLength={RESPUESTA_SUGERENCIA_MAX}
-          required={elegido === "descartada"}
-          defaultValue={inicial.respuesta}
-          placeholder={elegido === "descartada" ? "Por qué no va por ahora." : "Opcional. La ve en el portal, debajo de su sugerencia."}
+          required={exigeMensaje}
+          defaultValue={inicial.mensaje}
+          placeholder={exigeMensaje ? "Por qué no va por ahora." : "Opcional. Se suma a la conversación: lo ve en el portal, en Seguimiento."}
           className={CLASE_CONTROL}
         />
       </Campo>

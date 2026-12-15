@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, ArrowRight, CircleCheck, Gauge, CircleX, ClipboardCheck, ClipboardList, Clock, FileSpreadsheet, Flame, Hourglass, Lightbulb, ListChecks, MessageSquareText, RotateCcw, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Activity, ArrowRight, CircleCheck, Gauge, CircleX, ClipboardCheck, ClipboardList, Clock, FileSpreadsheet, Flame, Hourglass, ListChecks, MessagesSquare, MessageSquareText, RotateCcw, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import {
   AccesoRapido,
   BarraResultados,
@@ -22,6 +22,7 @@ import { actividadReciente, incidenciasActivasPorPrioridad, metricas } from "@/f
 import { estadoDePruebas, listarModulos, resumirPorModulo } from "@/features/relevamiento/servicio";
 import { exigirAdmin } from "@/lib/auth/admin";
 import { conBase } from "@/lib/db";
+import { listarExpedientes } from "@/features/seguimiento/servicio";
 import { antiguedad, fechaHora } from "@/lib/fechas";
 import { numeroIncidencia, porcentaje } from "@/lib/formato";
 
@@ -62,8 +63,9 @@ export default async function Tablero() {
     actividad: await actividadReciente(q, 14),
     prioridades: await incidenciasActivasPorPrioridad(q),
     modulos: resumirPorModulo(await listarModulos(q), await estadoDePruebas(q)),
+    esperan: (await listarExpedientes(q)).filter((e) => e.esperaRespuesta).length,
   }));
-  const { m, actividad, prioridades, modulos } = datos;
+  const { m, actividad, prioridades, modulos, esperan } = datos;
   const porResultado = { funciona: m.funciona, parcial: m.parcial, no_funciona: m.no_funciona, no_probado: m.no_probado };
 
   return (
@@ -121,20 +123,27 @@ export default async function Tablero() {
           </Link>
 
           <Link
-            href={m.sugerencias_nuevas > 0 ? "/admin/sugerencias?estado=nueva" : "/admin/sugerencias"}
+            href={esperan === 0 && m.sugerencias_nuevas > 0 ? "/admin/sugerencias?estado=nueva" : "/admin/seguimiento"}
             className="group flex flex-wrap items-center gap-x-5 gap-y-3 rounded-tarjeta border border-borde bg-superficie p-4 shadow-tarjeta transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-azul-hover hover:shadow-elevada sm:p-5"
           >
             <span className="grid size-[46px] shrink-0 place-items-center rounded-[14px] bg-superficie-amarilla text-amarillo-texto">
-              <Lightbulb aria-hidden="true" className="size-[22px]" />
+              <MessagesSquare aria-hidden="true" className="size-[22px]" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[12.5px] text-texto-secundario">Sugerencias de los relevadores</span>
+              <span className="block text-[12.5px] text-texto-secundario">Seguimiento con la DIM</span>
               <span className="block font-display text-lg font-bold text-institucional">
-                {m.sugerencias_nuevas === 0 ? "Ninguna nueva sin mirar" : m.sugerencias_nuevas === 1 ? "1 nueva sin mirar" : `${m.sugerencias_nuevas} nuevas sin mirar`}
+                {esperan === 0 && m.sugerencias_nuevas === 0
+                  ? "Nadie espera respuesta"
+                  : [
+                      esperan ? (esperan === 1 ? "1 espera respuesta" : `${esperan} esperan respuesta`) : null,
+                      m.sugerencias_nuevas ? (m.sugerencias_nuevas === 1 ? "1 sugerencia nueva" : `${m.sugerencias_nuevas} sugerencias nuevas`) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
               </span>
             </span>
             <span className="inline-flex items-center gap-1 text-sm font-semibold text-primario-oscuro">
-              Ver sugerencias
+              Ver el seguimiento
               <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5" />
             </span>
           </Link>

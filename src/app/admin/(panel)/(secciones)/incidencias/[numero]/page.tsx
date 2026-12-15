@@ -12,6 +12,8 @@ import { PedirAgente } from "@/features/agente/components/formularios";
 import { ListaTrabajos } from "@/features/agente/components/lista-trabajos";
 import { leerConfig, listarTrabajos } from "@/features/agente/servicio";
 import { ultimaRevalidacion } from "@/features/incidencias/servicio";
+import { ConversacionDim } from "@/features/seguimiento/components/conversacion-dim";
+import { verExpediente } from "@/features/seguimiento/servicio";
 import { exigirAdmin } from "@/lib/auth/admin";
 import { conBase } from "@/lib/db";
 import { antiguedad, fechaHora } from "@/lib/fechas";
@@ -76,10 +78,12 @@ export default async function DetalleIncidencia({ params, searchParams }: { para
       ultima: await ultimaRevalidacion(q, i.id),
       trabajos: await listarTrabajos(q, { incidenciaId: i.id, limite: 10 }),
       agenteActivo: (await leerConfig(q)).activo,
+      // Solo las que nacieron de una observación de la DIM tienen seguimiento con ella (D-019).
+      expediente: await verExpediente(q, { tipo: "INC", numero: i.numero }),
     };
   });
   if (!d) notFound();
-  const { i, eventos, evidencias, responsables, revalidaciones, ultima, trabajos, agenteActivo } = d;
+  const { i, eventos, evidencias, responsables, revalidaciones, ultima, trabajos, agenteActivo, expediente } = d;
   const puedeGestionar = puede(admin.rol, "incidencias.gestionar");
   const trabajoVivo = trabajos.some((t) => t.estado === "pendiente" || t.estado === "en_curso");
 
@@ -116,7 +120,11 @@ export default async function DetalleIncidencia({ params, searchParams }: { para
         </Aviso>
       ) : i.estado === "corregida" && ultima ? (
         <Aviso tipo={ultima === "funciona" ? "exito" : "advertencia"} titulo={`La revalidación dio: ${esResultado(ultima) ? NOMBRE_RESULTADO[ultima] : ultima}`}>
-          {ultima === "funciona" ? "Ya podés cerrarla como validada." : "El error continúa: conviene reabrirla."}
+          {ultima === "funciona"
+            ? "Ya podés cerrarla como validada."
+            : ultima === "no_probado"
+              ? "No la pudieron probar: esperá otra prueba o cerrala explicando por qué."
+              : "El error continúa: conviene reabrirla."}
         </Aviso>
       ) : null}
 
@@ -179,6 +187,8 @@ export default async function DetalleIncidencia({ params, searchParams }: { para
             ) : null}
           </Tarjeta>
 
+          {expediente ? <ConversacionDim exp={expediente} puedeResponder={puede(admin.rol, "observaciones.clasificar")} /> : null}
+
           <Tarjeta className="p-5">
             <h2 className="text-base font-bold">Evidencias ({evidencias.length})</h2>
             {evidencias.length === 0 ? (
@@ -203,7 +213,8 @@ export default async function DetalleIncidencia({ params, searchParams }: { para
           </Tarjeta>
 
           <Tarjeta className="p-5">
-            <h2 className="text-base font-bold">Historial</h2>
+            <h2 className="text-base font-bold">Historial interno</h2>
+            <p className="mt-1 text-sm text-texto-secundario">Lo ve solo el equipo. Lo que ve la DIM está en «Seguimiento con la DIM».</p>
             <ol className="mt-4 space-y-4 border-l-2 border-borde pl-4">
               {eventos.map((e) => (
                 <li key={e.id} className="relative text-sm">

@@ -82,26 +82,32 @@ export async function sugerenciasDeRelevador(q: Consulta, relevadorId: string): 
 }
 
 /**
- * El equipo cambia el estado y le contesta al relevador. La respuesta reemplaza a la anterior
- * (es lo que ve el relevador); el cambio queda en la auditoría.
+ * El equipo cambia el estado y, si escribe algo, le deja un mensaje a quien la propuso (D-019).
+ * El cambio de estado queda en sugerencia_eventos y el mensaje en el hilo: nada se pisa. La
+ * columna `respuesta` guarda el último mensaje del equipo, para los informes.
  */
-export async function responderSugerencia(q: Consulta, actor: Actor, numero: number, d: { estado: string; respuesta: string }) {
+export async function responderSugerencia(q: Consulta, actor: Actor, numero: number, d: { estado: string; mensaje: string }) {
   if (!esEstadoSugerencia(d.estado)) throw new ErrorDominio("transicion_invalida");
-  const respuesta = d.respuesta.trim();
-  if (problemaRespuesta(d.estado, respuesta)) throw new ErrorDominio("falta_respuesta_sugerencia");
-  const [antes] = await q<{ id: string; estado: EstadoSugerencia; respuesta: string }>(
-    "select id, estado, respuesta from sugerencias where numero = $1 for update",
-    [numero],
-  );
+  const mensaje = d.mensaje.trim();
+  const [antes] = await q<{ id: string; estado: EstadoSugerencia }>("select id, estado from sugerencias where numero = $1 for update", [numero]);
   if (!antes) throw new ErrorDominio("sugerencia_inexistente");
-  const cambiaRespuesta = respuesta !== antes.respuesta;
-  await q(
-    `update sugerencias
-        set estado = $2, respuesta = $3,
-            respondida_por = case when $4 then $5 else respondida_por end,
-            respondida_at = case when $4 then now() else respondida_at end
-      where id = $1`,
-    [antes.id, d.estado, respuesta, cambiaRespuesta, actor.nombre],
-  );
-  await auditar(q, actor, "sugerencia.respondida", { numero, estado_anterior: antes.estado, estado: d.estado, respuesta: cambiaRespuesta });
+  if (problemaRespuesta(d.estado, mensaje, antes.estado)) throw new ErrorDominio("falta_respuesta_sugerencia");
+  const cambiaEstado = d.estado !== antes.estado;
+  if (cambiaEstado) {
+    await q("update sugerencias set estado = $2 where id = $1", [antes.id, d.estado]);
+    await q(
+      "insert into sugerencia_eventos (sugerencia_id, valor_anterior, valor_nuevo, usuario_id, usuario_nombre) values ($1, $2, $3, $4, $5)",
+      [antes.id, antes.estado, d.estado, actor.id, actor.nombre],
+    );
+  }
+  if (mensaje) {
+    await q(
+      "insert into mensajes_seguimiento (sugerencia_id, autor, usuario_id, autor_nombre, texto) values ($1, 'equipo', $2, $3, $4)",
+      [antes.id, actor.id, actor.nombre, mensaje],
+    );
+    await q("update sugerencias set respuesta = $2, respondida_por = $3, respondida_at = now() where id = $1", [antes.id, mensaje, actor.nombre]);
+  }
+  if (!cambiaEstado && !mensaje) return false;
+  await auditar(q, actor, "sugerencia.respondida", { numero, estado_anterior: antes.estado, estado: d.estado, respuesta: !!mensaje });
+  return true;
 }
