@@ -1,4 +1,4 @@
-import { CircleCheck, CircleSlash, Inbox, Lightbulb, MessageSquareReply, Search, Sparkles } from "lucide-react";
+import { CircleCheck, CircleSlash, Inbox, Lightbulb, Search, Sparkles } from "lucide-react";
 import { EncabezadoPagina, EstadoVacio, Indicador, Tarjeta } from "@/components/ui";
 import { puede } from "@/domain/permisos";
 import { esEstadoSugerencia, esTipoSugerencia, ESTADOS_SUGERENCIA, NOMBRE_ESTADO_SUGERENCIA, NOMBRE_TIPO_SUGERENCIA, TIPOS_SUGERENCIA } from "@/domain/sugerencias";
@@ -7,6 +7,9 @@ import { aBusqueda, BarraFiltros, FiltroSelect, FiltroTexto, Paginacion, param }
 import { listarSugerencias, resumenSugerencias } from "@/features/sugerencias/consultas";
 import { FormRespuestaSugerencia } from "@/features/sugerencias/components/form-respuesta";
 import { InsigniaEstadoSugerencia, InsigniaTipoSugerencia, numeroSugerencia } from "@/features/sugerencias/components/insignias";
+import { InsigniaEsperaRespuesta } from "@/features/seguimiento/components/insignias";
+import { LineaDeTiempo } from "@/features/seguimiento/components/linea-de-tiempo";
+import { verExpediente, type Expediente } from "@/features/seguimiento/servicio";
 import { exigirAdmin } from "@/lib/auth/admin";
 import { conBase } from "@/lib/db";
 import { fechaHora } from "@/lib/fechas";
@@ -26,18 +29,23 @@ export default async function Sugerencias({ searchParams }: { searchParams: Prom
   const busqueda = param(sp, "q");
   const pagina = Math.max(1, Number(param(sp, "pagina")) || 1);
 
-  const { filas, r, modulos } = await conBase(async (q) => ({
-    filas: await listarSugerencias(q, {
+  const { filas, r, modulos, hilos } = await conBase(async (q) => {
+    const filas = await listarSugerencias(q, {
       estado: estado === "abiertas" || esEstadoSugerencia(estado) ? estado : undefined,
       tipo: esTipoSugerencia(tipo) ? tipo : undefined,
       modulo: modulo && /^[A-Z]{2,4}$/.test(modulo) ? modulo : undefined,
       busqueda,
       pagina,
       porPagina: POR_PAGINA,
-    }),
-    r: await resumenSugerencias(q),
-    modulos: await opcionesModulos(q),
-  }));
+    });
+    // El hilo de cada una (D-019): sus cambios de estado y los mensajes con quien la propuso.
+    const hilos = new Map<number, Expediente>();
+    for (const f of filas) {
+      const exp = await verExpediente(q, { tipo: "SUG", numero: f.numero });
+      if (exp) hilos.set(f.numero, exp);
+    }
+    return { filas, r: await resumenSugerencias(q), modulos: await opcionesModulos(q), hilos };
+  });
   const total = filas[0]?.total ?? 0;
   const conFiltros = [estado, tipo, modulo, busqueda].some(Boolean);
 
@@ -48,8 +56,8 @@ export default async function Sugerencias({ searchParams }: { searchParams: Prom
         titulo="Sugerencias"
         descripcion={
           r.total > 0
-            ? `Funciones nuevas, mejoras e ideas para DIM360 que escribieron en el portal: ${r.total === 1 ? "1 sugerencia" : `${r.total} sugerencias`} de ${r.relevadores === 1 ? "1 relevador" : `${r.relevadores} relevadores`}. Lo que les respondas lo ven debajo de su sugerencia.`
-            : "Funciones nuevas, mejoras e ideas para DIM360 que escriben los relevadores en el portal. Lo que les respondas lo ven debajo de su sugerencia."
+            ? `Funciones nuevas, mejoras e ideas para DIM360 que escribieron en el portal: ${r.total === 1 ? "1 sugerencia" : `${r.total} sugerencias`} de ${r.relevadores === 1 ? "1 relevador" : `${r.relevadores} relevadores`}. Lo que les respondas lo ven en el portal, en Seguimiento, y pueden contestarte.`
+            : "Funciones nuevas, mejoras e ideas para DIM360 que escriben los relevadores en el portal. Lo que les respondas lo ven en el portal, en Seguimiento, y pueden contestarte."
         }
       />
 
@@ -81,7 +89,7 @@ export default async function Sugerencias({ searchParams }: { searchParams: Prom
         <ul className="space-y-3">
           {filas.map((s) => (
             <li key={s.numero}>
-              <Tarjeta className={`p-4 ${s.estado === "nueva" ? "border-l-4 border-l-primario" : ""}`}>
+              <Tarjeta className={`scroll-mt-24 p-4 ${s.estado === "nueva" || hilos.get(s.numero)?.resumen.esperaRespuesta ? "border-l-4 border-l-primario" : ""}`}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-mono font-bold text-primario-oscuro">{numeroSugerencia(s.numero)}</span>
                   <InsigniaEstadoSugerencia estado={s.estado} />
@@ -94,23 +102,22 @@ export default async function Sugerencias({ searchParams }: { searchParams: Prom
                 <p className="mt-1 text-xs text-texto-secundario">{s.modulo ? `${s.modulo_codigo} · ${s.modulo}` : "General"}</p>
                 <h2 className="mt-2 leading-snug font-semibold">{s.titulo}</h2>
                 <blockquote className="mt-2 border-l-2 border-borde pl-3 text-sm whitespace-pre-line">{s.detalle}</blockquote>
-                {s.respuesta ? (
-                  <div className="mt-3 rounded-control border border-info-borde bg-info-fondo p-3 text-sm">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold text-institucional">
-                      <MessageSquareReply aria-hidden="true" className="size-3.5 text-primario" />
-                      Respondió {s.respondida_por}
-                      {s.respondida_at ? ` · ${fechaHora(s.respondida_at)}` : ""}
+                {hilos.get(s.numero)?.linea.some((i) => i.tipo !== "sugerencia") ? (
+                  <div className="mt-3 border-t border-borde pt-3">
+                    <p className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-texto-secundario uppercase">
+                      Seguimiento con quien la propuso
+                      {hilos.get(s.numero)!.resumen.esperaRespuesta ? <InsigniaEsperaRespuesta /> : null}
                     </p>
-                    <p className="mt-1 whitespace-pre-line">{s.respuesta}</p>
+                    <LineaDeTiempo linea={hilos.get(s.numero)!.linea} sinOrigen />
                   </div>
                 ) : null}
                 {puedeResponder ? (
                   <details className="mt-3 border-t border-borde pt-3">
                     <summary className="cursor-pointer text-sm font-semibold text-primario-oscuro">
-                      {s.respuesta ? "Cambiar el estado o la respuesta" : "Responder o cambiar el estado"}
+                      Responder o cambiar el estado
                     </summary>
                     <div className="mt-3">
-                      <FormRespuestaSugerencia numero={s.numero} estado={s.estado} respuesta={s.respuesta} />
+                      <FormRespuestaSugerencia numero={s.numero} estado={s.estado} />
                     </div>
                   </details>
                 ) : null}

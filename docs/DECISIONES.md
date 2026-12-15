@@ -4,6 +4,24 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-019 · Seguimiento con la DIM: cada observación y cada sugerencia es un expediente
+
+**Fecha:** 2026-12-15 · **Pidió:** DIA · **Cambia:** D-017 (la respuesta única y «no ve las de los demás»)
+
+**Contexto.** La DIM marca en amarillo o en rojo lo que no anda y sugiere lo que falta, pero no veía qué pasaba después: la observación entraba al panel y solo volvía como «para volver a probar». Las sugerencias tenían una sola respuesta, que se pisaba. Se pidió que cada cosa funcione como un ticket, un pequeño expediente donde quede qué planteó la DIM, qué contestó el equipo, qué se corrigió y qué se volvió a probar.
+
+**Decisión.**
+- **Expediente**: una observación «No funciona» o «Funciona parcialmente» (`OBS-0012`) mientras el equipo no la toma como error; cuando la toma, el expediente pasa a ser la incidencia (`INC-0003`) y se lleva los mensajes. Cada sugerencia es uno (`SUG-0007`). Las verdes y las «No probada» no abren expediente, y volver a probar algo corregido se cuenta dentro de la incidencia. Las incidencias que carga el equipo sin una observación detrás son internas.
+- **Portal → Seguimiento**: cada expediente con su línea de tiempo (la observación, «La tomamos como un error para corregir», los estados con nombres para la DIM, qué se corrigió, quién la volvió a probar) y un formulario para escribirle al equipo. «Los míos» son los que abrió, los que volvió a probar y en los que escribió; «Todos» muestra los de toda la DIM, para sumarse («a mí también me pasa»). Lo que el equipo hizo y todavía no abrió se cuenta en la barra y en el inicio.
+- **Panel**: la tarjeta «Seguimiento con la DIM» en la observación y en la incidencia muestra exactamente lo que ve la DIM y permite responderle. Lo interno (comentarios, prioridad, responsable, agente) sigue en el historial y nunca sale del panel. La sección **Seguimiento** reemplaza a Sugerencias en la barra: junta lo que espera respuesta y lleva a gestionar sugerencias. Su contador suma las sugerencias nuevas y los expedientes donde un relevador escribió último.
+- **Sugerencias**: cada cambio de estado va a `sugerencia_eventos` y cada respuesta es un mensaje nuevo; nada se pisa. La columna `respuesta` guarda el último mensaje del equipo. Descartar exige explicar por qué una vez, al pasar a «Descartada».
+- **Se reabre sola**: si una incidencia corregida se vuelve a probar con «No funciona» o «Funciona parcialmente», pasa a «Reabierta» con un evento de «DIM360 (automático)». «No probada» la deja como estaba. Cerrar sigue siendo del equipo (D-004); si la nueva prueba funcionó, la DIM ve «Ya funciona: falta que el equipo la cierre».
+- `mensajes_seguimiento` y `sugerencia_eventos` son solo inserción. `seguimiento_vistos` guarda hasta cuándo vio cada relevador cada expediente. A lo sumo 20 mensajes por hora por relevador. Un relevador con mensajes no se borra.
+
+**Consecuencias.** Lo que el equipo escribe en «Responder a la DIM» lo leen todos los relevadores: va sin jerga, enlaces ni nombres de archivo. La primera vez que un relevador entre, lo que el equipo ya hizo en sus expedientes le aparece como novedad. No se borra nada de la base para «quedarse con lo amarillo y lo rojo»: el Seguimiento ya muestra solo eso, y el avance hacia el 100 % necesita los verdes.
+
+---
+
 ## D-018 · La app pasa a la VPS de la Dirección; la base sigue en Supabase
 
 **Fecha:** 2026-11-25 · **Pidió:** DIA

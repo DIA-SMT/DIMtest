@@ -18,6 +18,9 @@ describe("sugerencias de los relevadores", () => {
     expect(problemaRespuesta("descartada", "")).toMatch(/por qué/);
     expect(problemaRespuesta("descartada", "No entra en el alcance del traspaso.")).toBeNull();
     expect(problemaRespuesta("en_evaluacion", "")).toBeNull();
+    // Si ya estaba descartada, no hace falta volver a explicarlo.
+    expect(problemaRespuesta("descartada", "", "descartada")).toBeNull();
+    expect(problemaRespuesta("descartada", "", "en_evaluacion")).toMatch(/por qué/);
     expect(problemaRespuesta("hecha", "x".repeat(RESPUESTA_SUGERENCIA_MAX + 1))).toMatch(/caracteres/);
   });
 });

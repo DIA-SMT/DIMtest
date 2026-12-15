@@ -10,10 +10,10 @@ import {
   Flame,
   KeyRound,
   LayoutDashboard,
-  Lightbulb,
   LogOut,
   Menu,
   MessageSquareText,
+  MessagesSquare,
   ShieldAlert,
   UserCog,
   Users,
@@ -43,14 +43,15 @@ export function Navegacion({
   puedeUsuarios,
   sinRevisar,
   criticas,
-  sugerenciasNuevas,
+  seguimiento,
 }: {
   nombre: string;
   rol: string;
   puedeUsuarios: boolean;
   sinRevisar: number;
   criticas: number;
-  sugerenciasNuevas: number;
+  /** Sugerencias nuevas más expedientes en los que la DIM espera respuesta (D-019). */
+  seguimiento: number;
 }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
@@ -65,7 +66,7 @@ export function Navegacion({
     { href: "/admin/correcciones", texto: "Correcciones", icono: Wrench },
     { href: "/admin/prioridades", texto: "Prioridades", icono: Flame, contador: criticas },
     { href: "/admin/informes", texto: "Informes", icono: FileSpreadsheet },
-    { href: "/admin/sugerencias", texto: "Sugerencias", icono: Lightbulb, contador: sugerenciasNuevas },
+    { href: "/admin/seguimiento", texto: "Seguimiento", icono: MessagesSquare, contador: seguimiento },
     { href: "/admin/relevadores", texto: "Relevadores", icono: Users },
     ...(puedeUsuarios
       ? [
@@ -74,7 +75,9 @@ export function Navegacion({
         ]
       : []),
   ];
-  const activo = (href: string) => (href === "/admin" ? ruta === "/admin" : ruta.startsWith(href));
+  // Sugerencias se gestiona desde Seguimiento.
+  const activo = (href: string) =>
+    href === "/admin" ? ruta === "/admin" : ruta.startsWith(href) || (href === "/admin/seguimiento" && ruta.startsWith("/admin/sugerencias"));
 
   // Menú desplegable: Escape lo cierra, el foco entra al abrir y vuelve al botón al cerrar.
   useEffect(() => {
@@ -166,7 +169,7 @@ export function Navegacion({
           >
             <Menu aria-hidden="true" className="size-[19px]" />
             Menú
-            {sinRevisar + criticas + sugerenciasNuevas > 0 ? <span aria-hidden="true" className="size-2 rounded-full bg-amarillo ring-2 ring-institucional/10" /> : null}
+            {sinRevisar + criticas + seguimiento > 0 ? <span aria-hidden="true" className="size-2 rounded-full bg-amarillo ring-2 ring-institucional/10" /> : null}
           </button>
         </div>
       </header>

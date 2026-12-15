@@ -58,24 +58,28 @@ export async function proponerSugerenciaAccion(_previo: EstadoAccion, formData: 
   redirect(`/relevamiento/sugerencias?enviada=${numero}`);
 }
 
-/** Panel: el equipo cambia el estado y le contesta al relevador. */
+/** Panel: el equipo cambia el estado y le deja un mensaje a quien la propuso (D-019). */
 export async function responderSugerenciaAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
   const u = await adminConPermiso("observaciones.clasificar");
   if (!u) return { error: mensajeError("sin_permiso") };
   const numero = Number(formData.get("numero"));
   const estado = String(formData.get("estado") ?? "");
-  const respuesta = String(formData.get("respuesta") ?? "").slice(0, RESPUESTA_SUGERENCIA_MAX + 1);
+  const actual = String(formData.get("estado_actual") ?? "");
+  const mensaje = String(formData.get("mensaje") ?? "").slice(0, RESPUESTA_SUGERENCIA_MAX + 1);
   if (!Number.isInteger(numero) || numero < 1 || !esEstadoSugerencia(estado)) return { error: mensajeError("transicion_invalida") };
-  const problema = problemaRespuesta(estado, respuesta.trim());
-  if (problema) return { error: "Revisá los datos marcados.", errores: { respuesta: problema }, valores: valoresDe(formData) };
+  const problema = problemaRespuesta(estado, mensaje.trim(), esEstadoSugerencia(actual) ? actual : undefined);
+  if (problema) return { error: "Revisá los datos marcados.", errores: { mensaje: problema }, valores: valoresDe(formData) };
+  let cambio: boolean;
   try {
-    await conBase((q) => responderSugerencia(q, u, numero, { estado, respuesta }));
+    cambio = await conBase((q) => responderSugerencia(q, u, numero, { estado, mensaje }));
   } catch (error) {
     const clave = claveDeError(error);
     if (!clave) throw error;
-    return { error: mensajeError(clave), valores: valoresDe(formData) };
+    return { error: mensajeError(clave), errores: clave === "falta_respuesta_sugerencia" ? { mensaje: mensajeError(clave) } : undefined, valores: valoresDe(formData) };
   }
+  if (!cambio) return { error: "No cambiaste nada: elegí otro estado o escribí un mensaje.", valores: valoresDe(formData) };
   log("sugerencia.respondida", { numero, estado });
   revalidatePath("/admin/sugerencias");
-  return { ok: true, mensaje: "Guardado. Quien la propuso ya lo ve en el portal." };
+  revalidatePath("/admin/seguimiento");
+  return { ok: true, mensaje: mensaje.trim() ? "Enviado. Quien la propuso lo ve en el portal, en Seguimiento." : "Guardado. Quien la propuso ve el nuevo estado en el portal." };
 }

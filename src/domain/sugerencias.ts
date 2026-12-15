@@ -54,9 +54,12 @@ export function esEstadoSugerencia(v: unknown): v is EstadoSugerencia {
 /** Las que el equipo todavía tiene que mirar o resolver. */
 export const ESTADOS_SUGERENCIA_ABIERTOS: readonly EstadoSugerencia[] = ["nueva", "en_evaluacion", "planificada"];
 
-/** Pasar a «Descartada» exige explicarle al relevador por qué. */
-export function problemaRespuesta(estado: EstadoSugerencia, respuesta: string): string | null {
-  if (respuesta.length > RESPUESTA_SUGERENCIA_MAX) return `Hasta ${RESPUESTA_SUGERENCIA_MAX} caracteres.`;
-  if (estado === "descartada" && !respuesta.trim()) return "Contale a quien la propuso por qué no va por ahora.";
+/**
+ * Qué falta en el mensaje del equipo. Pasar a «Descartada» exige explicarle al relevador por qué;
+ * si ya estaba descartada, el mensaje es opcional (ya se lo explicaron).
+ */
+export function problemaRespuesta(estado: EstadoSugerencia, mensaje: string, estadoActual?: EstadoSugerencia): string | null {
+  if (mensaje.length > RESPUESTA_SUGERENCIA_MAX) return `Hasta ${RESPUESTA_SUGERENCIA_MAX} caracteres.`;
+  if (estado === "descartada" && estadoActual !== "descartada" && !mensaje.trim()) return "Contale a quien la propuso por qué no va por ahora.";
   return null;
 }

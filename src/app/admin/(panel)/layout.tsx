@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Aviso, CONTENEDOR, PieInstitucional } from "@/components/ui";
 import { NOMBRE_ROL, puede } from "@/domain/permisos";
 import { metricas } from "@/features/admin/consultas";
+import { listarExpedientes } from "@/features/seguimiento/servicio";
 import { exigirAdmin } from "@/lib/auth/admin";
 import { conBase } from "@/lib/db";
 import { Navegacion } from "./navegacion";
@@ -9,7 +10,10 @@ import { Navegacion } from "./navegacion";
 /** Panel del equipo: barra superior blanca con la marca de la ciudad. Cada página vuelve a exigir la sesión. */
 export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
   const admin = await exigirAdmin();
-  const m = await conBase((q) => metricas(q));
+  const { m, esperan } = await conBase(async (q) => ({
+    m: await metricas(q),
+    esperan: (await listarExpedientes(q)).filter((e) => e.esperaRespuesta).length,
+  }));
   return (
     <div className="flex min-h-dvh flex-col bg-fondo">
       <Navegacion
@@ -18,7 +22,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
         puedeUsuarios={puede(admin.rol, "usuarios.gestionar")}
         sinRevisar={m.observaciones_sin_revisar}
         criticas={m.incidencias_criticas}
-        sugerenciasNuevas={m.sugerencias_nuevas}
+        seguimiento={m.sugerencias_nuevas + esperan}
       />
       <main id="contenido" className="flex-1">
         {admin.debeCambiarClave ? (

@@ -81,6 +81,14 @@ export default async function PaginaModulo({
                 ? "Confirmaste que la corrección funciona: el equipo ya lo ve y puede cerrar el problema."
                 : "Quedó registrado que todavía no funciona del todo: el equipo lo vuelve a revisar con lo que anotaste."}
             </p>
+          ) : guardadaFila.ultima?.resultado === "no_funciona" || guardadaFila.ultima?.resultado === "parcial" ? (
+            <p className="mb-1">
+              Lo que anotaste le llega al equipo. Podés ver qué deciden y responderles en{" "}
+              <Link href="/relevamiento/seguimiento" className="font-semibold text-primario-oscuro underline">
+                Seguimiento
+              </Link>
+              .
+            </p>
           ) : null}
           {siguiente ? "Podés seguir con la próxima prueba pendiente de este módulo o elegir otra de la lista." : "No quedan pruebas pendientes en este módulo."}
         </Aviso>

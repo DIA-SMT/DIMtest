@@ -5,6 +5,8 @@ import { EncabezadoPagina, InsigniaPerfil, InsigniaPrioridad, InsigniaResultado,
 import { AccionesObservacion } from "@/features/admin/components/acciones-observacion";
 import { GaleriaEvidencias } from "@/features/admin/components/galeria-evidencias";
 import { observacionDetalle } from "@/features/admin/consultas";
+import { ConversacionDim } from "@/features/seguimiento/components/conversacion-dim";
+import { verExpediente } from "@/features/seguimiento/servicio";
 import { exigirAdmin } from "@/lib/auth/admin";
 import { conBase } from "@/lib/db";
 import { fechaHora } from "@/lib/fechas";
@@ -13,11 +15,19 @@ export const metadata = { title: "Observación" };
 
 /** Detalle de una observación: la prueba, lo que vio el relevador y sus evidencias a la vista. */
 export default async function DetalleObservacion({ params }: { params: Promise<{ numero: string }> }) {
+  // Pide el mismo permiso que responderle a la DIM.
   await exigirAdmin("observaciones.clasificar");
   const { numero } = await params;
   const n = /^\d{1,9}$/.test(numero) ? Number(numero) : 0;
-  const o = n ? await conBase((q) => observacionDetalle(q, n)) : null;
-  if (!o) notFound();
+  const d = n
+    ? await conBase(async (q) => {
+        const o = await observacionDetalle(q, n);
+        // Amarilla o roja y todavía no es incidencia: tiene su propio seguimiento con la DIM (D-019).
+        return o ? { o, expediente: await verExpediente(q, { tipo: "OBS", numero: n }) } : null;
+      })
+    : null;
+  if (!d) notFound();
+  const { o, expediente } = d;
 
   return (
     <div className="space-y-6">
@@ -73,6 +83,8 @@ export default async function DetalleObservacion({ params }: { params: Promise<{
               </p>
             ) : null}
           </Tarjeta>
+
+          {expediente ? <ConversacionDim exp={expediente} puedeResponder sinOrigen /> : null}
 
           <Tarjeta className="space-y-4 p-5">
             <h2 id="evidencias" className="scroll-mt-24 text-base font-bold">

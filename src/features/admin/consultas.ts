@@ -560,7 +560,8 @@ export async function listarRelevadores(q: Consulta): Promise<RelevadorAdmin[]> 
     `select r.id, r.nombre, r.nombre_clave, r.creado_at, r.ultimo_ingreso_at,
             (select count(*)::int from sesiones_relevador s where s.relevador_id = r.id) as sesiones,
             (select count(*)::int from ejecuciones e where e.relevador_id = r.id) as ejecuciones,
-            (select count(*)::int from sugerencias s where s.relevador_id = r.id) as sugerencias,
+            (select count(*)::int from sugerencias s where s.relevador_id = r.id)
+              + (select count(*)::int from mensajes_seguimiento m where m.relevador_id = r.id) as sugerencias,
             (select max(e.creada_at) from ejecuciones e where e.relevador_id = r.id) as ultima_ejecucion,
             (count(*) over (partition by r.nombre_clave))::int as homonimos
        from relevadores r order by r.ultimo_ingreso_at desc`,

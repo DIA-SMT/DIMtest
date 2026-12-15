@@ -59,7 +59,7 @@ describe("sugerencias", () => {
 
   it("el equipo responde: el relevador ve el estado y la respuesta, y queda en la auditoría", async () => {
     const [s] = await base.tx((q) => sugerenciasDeRelevador(q, romina.relevadorId));
-    await base.tx((q) => responderSugerencia(q, equipo, s!.numero, { estado: "planificada", respuesta: "Buena idea: va en la próxima versión." }));
+    await base.tx((q) => responderSugerencia(q, equipo, s!.numero, { estado: "planificada", mensaje: "Buena idea: va en la próxima versión." }));
     const [despues] = await base.tx((q) => sugerenciasDeRelevador(q, romina.relevadorId));
     expect(despues).toMatchObject({ estado: "planificada", respuesta: "Buena idea: va en la próxima versión." });
     expect(despues!.respondidaAt).toBeInstanceOf(Date);
@@ -75,8 +75,8 @@ describe("sugerencias", () => {
 
   it("descartarla sin explicar por qué no se puede", async () => {
     const [s] = await base.tx((q) => sugerenciasDeRelevador(q, luis.relevadorId));
-    await expect(base.tx((q) => responderSugerencia(q, equipo, s!.numero, { estado: "descartada", respuesta: "  " }))).rejects.toThrow("falta_respuesta_sugerencia");
-    await base.tx((q) => responderSugerencia(q, equipo, s!.numero, { estado: "descartada", respuesta: "Depende del servidor de ARCA, no de DIM360." }));
+    await expect(base.tx((q) => responderSugerencia(q, equipo, s!.numero, { estado: "descartada", mensaje: "  " }))).rejects.toThrow("falta_respuesta_sugerencia");
+    await base.tx((q) => responderSugerencia(q, equipo, s!.numero, { estado: "descartada", mensaje: "Depende del servidor de ARCA, no de DIM360." }));
     const [despues] = await base.tx((q) => sugerenciasDeRelevador(q, luis.relevadorId));
     expect(despues!.estado).toBe("descartada");
   });

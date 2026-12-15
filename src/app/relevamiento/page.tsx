@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, Ban, ChevronRight, Clock, Lightbulb, ListChecks, RotateCcw } from "lucide-react";
+import { ArrowRight, Ban, ChevronRight, Clock, Lightbulb, ListChecks, MessagesSquare, RotateCcw } from "lucide-react";
 import { ListaParaVolverAProbar } from "@/features/relevamiento/components/para-volver-a-probar";
 import { Aviso, BarraResultados, CLASE_PORTADA_PRINCIPAL, CLASE_PORTADA_SECUNDARIA, CONTENEDOR_ANGOSTO, LeyendaResultados, Portada, TituloSeccion } from "@/components/ui";
 import { estadoDePruebas, listarModulos, paraVolverAProbar, resumirPorModulo } from "@/features/relevamiento/servicio";
-import { sugerenciasDeRelevador } from "@/features/sugerencias/servicio";
+import { listarExpedientes } from "@/features/seguimiento/servicio";
 import { exigirRelevador } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { catalogo } from "@/domain/catalogo/catalogo";
@@ -16,13 +16,15 @@ export const metadata = { title: "Módulos" };
 
 export default async function InicioRelevamiento() {
   const relevador = await exigirRelevador();
-  const { modulos, filas, revalidar, sugerencias } = await conBase(async (q) => ({
+  const { modulos, filas, revalidar, expedientes } = await conBase(async (q) => ({
     modulos: await listarModulos(q),
     filas: await estadoDePruebas(q),
     revalidar: await paraVolverAProbar(q, relevador.relevadorId),
-    sugerencias: await sugerenciasDeRelevador(q, relevador.relevadorId),
+    expedientes: (await listarExpedientes(q, { relevadorId: relevador.relevadorId })).filter((e) => e.mio),
   }));
-  const respondidas = sugerencias.filter((s) => s.respuesta).length;
+  const enCurso = expedientes.filter((e) => !e.estado.terminado).length;
+  const novedades = expedientes.filter((e) => e.novedad).length;
+  const sugerencias = expedientes.filter((e) => e.tipo === "SUG").length;
   const resumen = resumirPorModulo(modulos, filas);
   const total = filas.length;
   const realizadas = filas.filter((f) => f.ejecuciones > 0).length;
@@ -169,26 +171,45 @@ export default async function InicioRelevamiento() {
           </ul>
         </section>
 
-        <Link
-          href="/relevamiento/sugerencias"
-          className="group flex flex-wrap items-center gap-x-4 gap-y-3 rounded-tarjeta border border-borde bg-superficie p-4 shadow-tarjeta transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-azul-hover hover:shadow-elevada sm:p-5"
-        >
-          <span className="grid size-[46px] shrink-0 place-items-center rounded-[14px] bg-amarillo/25 text-institucional">
-            <Lightbulb aria-hidden="true" className="size-[22px]" />
-          </span>
-          <span className="min-w-[12rem] flex-1">
-            <span className="block font-display text-base font-bold text-institucional">¿Le falta algo a DIM360?</span>
-            <span className="block text-sm text-texto-secundario">
-              {sugerencias.length > 0
-                ? `Mandaste ${sugerencias.length} · ${respondidas === 1 ? "1 tiene" : `${respondidas} tienen`} respuesta del equipo. Podés proponer otra cuando quieras.`
-                : "Proponé una función nueva o una mejora. El equipo de la DIA las lee y te responde."}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Link href="/relevamiento/seguimiento" className={`group flex flex-wrap items-center gap-x-4 gap-y-3 rounded-tarjeta border bg-superficie p-4 shadow-tarjeta transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-azul-hover hover:shadow-elevada sm:p-5 ${novedades > 0 ? "border-amarillo" : "border-borde"}`}>
+            <span className="grid size-[46px] shrink-0 place-items-center rounded-[14px] bg-superficie-azul text-primario">
+              <MessagesSquare aria-hidden="true" className="size-[22px]" />
             </span>
-          </span>
-          <span className="inline-flex items-center gap-1 text-sm font-semibold text-primario-oscuro">
-            Dejar una sugerencia
-            <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5" />
-          </span>
-        </Link>
+            <span className="min-w-[12rem] flex-1">
+              <span className="block font-display text-base font-bold text-institucional">
+                {novedades > 0 ? (novedades === 1 ? "Seguimiento: tenés 1 novedad" : `Seguimiento: tenés ${novedades} novedades`) : "Seguimiento"}
+              </span>
+              <span className="block text-sm text-texto-secundario">
+                {expedientes.length > 0
+                  ? `${enCurso === 1 ? "1 cosa tuya sigue" : `${enCurso} cosas tuyas siguen`} en curso. Mirá qué decidió el equipo y escribile.`
+                  : "Lo que marques en amarillo o rojo, y lo que sugieras, lo seguís desde acá."}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-primario-oscuro">
+              Ver el seguimiento
+              <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </Link>
+
+          <Link href="/relevamiento/sugerencias" className="group flex flex-wrap items-center gap-x-4 gap-y-3 rounded-tarjeta border bg-superficie p-4 shadow-tarjeta transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-azul-hover hover:shadow-elevada sm:p-5 border-borde">
+            <span className="grid size-[46px] shrink-0 place-items-center rounded-[14px] bg-amarillo/25 text-institucional">
+              <Lightbulb aria-hidden="true" className="size-[22px]" />
+            </span>
+            <span className="min-w-[12rem] flex-1">
+              <span className="block font-display text-base font-bold text-institucional">¿Le falta algo a DIM360?</span>
+              <span className="block text-sm text-texto-secundario">
+                {sugerencias > 0
+                  ? `Mandaste ${sugerencias === 1 ? "1 sugerencia" : `${sugerencias} sugerencias`}. Podés proponer otra cuando quieras.`
+                  : "Proponé una función nueva o una mejora. El equipo de la DIA las lee y te responde."}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-primario-oscuro">
+              Dejar una sugerencia
+              <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </Link>
+        </div>
 
         <details className="rounded-tarjeta border border-borde bg-superficie p-4 text-sm">
           <summary className="flex cursor-pointer items-center gap-2 font-semibold">
