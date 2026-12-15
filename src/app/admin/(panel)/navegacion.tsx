@@ -10,6 +10,7 @@ import {
   Flame,
   KeyRound,
   LayoutDashboard,
+  Lightbulb,
   LogOut,
   Menu,
   MessageSquareText,
@@ -34,7 +35,7 @@ interface Item {
 
 /**
  * Barra superior del panel con el lenguaje de Applaza: marca a la izquierda, secciones al
- * centro (subrayado azul en la activa) y la persona a la derecha. Debajo de 1280 px las
+ * centro (subrayado azul en la activa) y la persona a la derecha. Debajo de 1536 px las
  * secciones pasan a un menú que entra desde la derecha.
  */
 export function Navegacion({
@@ -44,14 +45,16 @@ export function Navegacion({
   sinRevisar,
   criticas,
   seguimiento,
+  sugerenciasNuevas,
 }: {
   nombre: string;
   rol: string;
   puedeUsuarios: boolean;
   sinRevisar: number;
   criticas: number;
-  /** Sugerencias nuevas más expedientes en los que la DIM espera respuesta (D-019). */
+  /** Expedientes en los que un relevador escribió y nadie contestó (D-019). */
   seguimiento: number;
+  sugerenciasNuevas: number;
 }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
@@ -67,6 +70,7 @@ export function Navegacion({
     { href: "/admin/prioridades", texto: "Prioridades", icono: Flame, contador: criticas },
     { href: "/admin/informes", texto: "Informes", icono: FileSpreadsheet },
     { href: "/admin/seguimiento", texto: "Seguimiento", icono: MessagesSquare, contador: seguimiento },
+    { href: "/admin/sugerencias", texto: "Sugerencias", icono: Lightbulb, contador: sugerenciasNuevas },
     { href: "/admin/relevadores", texto: "Relevadores", icono: Users },
     ...(puedeUsuarios
       ? [
@@ -75,9 +79,7 @@ export function Navegacion({
         ]
       : []),
   ];
-  // Sugerencias se gestiona desde Seguimiento.
-  const activo = (href: string) =>
-    href === "/admin" ? ruta === "/admin" : ruta.startsWith(href) || (href === "/admin/seguimiento" && ruta.startsWith("/admin/sugerencias"));
+  const activo = (href: string) => (href === "/admin" ? ruta === "/admin" : ruta.startsWith(href));
 
   // Menú desplegable: Escape lo cierra, el foco entra al abrir y vuelve al botón al cerrar.
   useEffect(() => {
@@ -107,24 +109,24 @@ export function Navegacion({
       <header className="sticky top-0 z-40 border-b border-borde bg-superficie shadow-[0_1px_0_rgb(9_35_76/0.03)]">
         <div className="flex h-[72px] items-center gap-4 px-4 sm:px-6 2xl:px-10">
           <Link href="/admin" aria-label="DIM360 QA, ir al tablero" className="-ml-1 shrink-0 rounded-xl p-1">
-            <span className="xl:hidden 3xl:block">
+            <span className="2xl:hidden min-[120rem]:block">
               <MarcaCiudad subtitulo="Panel del equipo" />
             </span>
-            <span className="hidden xl:block 3xl:hidden">
+            <span className="hidden 2xl:block min-[120rem]:hidden">
               <MarcaCiudad compacta subtitulo="Panel del equipo" />
             </span>
           </Link>
 
-          <nav aria-label="Secciones del panel" className="hidden min-w-0 flex-1 justify-center xl:flex">
+          <nav aria-label="Secciones del panel" className="hidden min-w-0 flex-1 justify-center 2xl:flex">
             <ul className="flex gap-0.5">
               {items.map((i) => (
                 <li key={i.href}>
                   <Link
                     href={i.href}
                     aria-current={activo(i.href) ? "page" : undefined}
-                    className={`relative flex h-[46px] items-center rounded-full px-1.5 text-[13.5px] font-semibold 2xl:px-2 2xl:text-[14.5px] whitespace-nowrap transition-colors hover:bg-superficie-azul hover:text-primario ${
+                    className={`relative flex h-[46px] items-center rounded-full px-1.5 text-[13.5px] font-semibold whitespace-nowrap transition-colors hover:bg-superficie-azul hover:text-primario ${
                       activo(i.href)
-                        ? "text-primario after:absolute after:inset-x-1.5 2xl:after:inset-x-2 after:bottom-[3px] after:h-[3px] after:rounded-full after:bg-primario"
+                        ? "text-primario after:absolute after:inset-x-1.5 after:bottom-[3px] after:h-[3px] after:rounded-full after:bg-primario"
                         : "text-institucional"
                     }`}
                   >
@@ -136,7 +138,7 @@ export function Navegacion({
             </ul>
           </nav>
 
-          <div className="ml-auto hidden shrink-0 items-center gap-2.5 xl:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-2.5 2xl:flex">
             <Link href="/admin/cuenta" className="flex items-center gap-2.5 rounded-full p-0.5 pr-1 hover:bg-superficie-azul" title="Mi cuenta">
               <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-superficie-azul text-xs font-bold text-primario">
                 {iniciales(nombre)}
@@ -165,11 +167,11 @@ export function Navegacion({
             onClick={() => setAbierto(true)}
             aria-expanded={abierto}
             aria-controls="menu-admin"
-            className="ml-auto inline-flex h-11 items-center gap-2 rounded-[14px] border border-borde bg-superficie px-4 text-[15px] font-bold text-institucional hover:bg-superficie-azul xl:hidden"
+            className="ml-auto inline-flex h-11 items-center gap-2 rounded-[14px] border border-borde bg-superficie px-4 text-[15px] font-bold text-institucional hover:bg-superficie-azul 2xl:hidden"
           >
             <Menu aria-hidden="true" className="size-[19px]" />
             Menú
-            {sinRevisar + criticas + seguimiento > 0 ? <span aria-hidden="true" className="size-2 rounded-full bg-amarillo ring-2 ring-institucional/10" /> : null}
+            {sinRevisar + criticas + seguimiento + sugerenciasNuevas > 0 ? <span aria-hidden="true" className="size-2 rounded-full bg-amarillo ring-2 ring-institucional/10" /> : null}
           </button>
         </div>
       </header>
@@ -178,7 +180,7 @@ export function Navegacion({
       <div
         aria-hidden="true"
         onClick={cerrar}
-        className={`fixed inset-0 z-50 bg-institucional/45 transition-opacity xl:hidden ${abierto ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed inset-0 z-50 bg-institucional/45 transition-opacity 2xl:hidden ${abierto ? "opacity-100" : "pointer-events-none opacity-0"}`}
       />
       <aside
         id="menu-admin"
@@ -186,7 +188,7 @@ export function Navegacion({
         aria-modal="true"
         aria-label="Menú del panel"
         inert={!abierto}
-        className={`fixed inset-y-0 right-0 z-50 flex w-[min(340px,88vw)] flex-col overflow-y-auto rounded-l-3xl bg-superficie px-5 pt-5 pb-4 shadow-[-16px_0_45px_rgb(9_35_76/0.22)] transition-transform duration-200 ease-salida xl:hidden ${
+        className={`fixed inset-y-0 right-0 z-50 flex w-[min(340px,88vw)] flex-col overflow-y-auto rounded-l-3xl bg-superficie px-5 pt-5 pb-4 shadow-[-16px_0_45px_rgb(9_35_76/0.22)] transition-transform duration-200 ease-salida 2xl:hidden ${
           abierto ? "translate-x-0" : "translate-x-[105%]"
         }`}
       >
