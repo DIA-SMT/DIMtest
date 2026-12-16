@@ -18,10 +18,10 @@ export const DURACION = {
   relevador: 30 * 24 * 3600,
   /** Qué relevadores ingresaron desde este dispositivo, para reconocerlos sin preguntar. */
   dispositivo: 365 * 24 * 3600,
-  /** Administración: 60 minutos sin actividad… */
-  admin: 60 * 60,
-  /** …y 10 horas como máximo desde el ingreso (estándar DIA 03 §3). */
-  adminMaximo: 10 * 3600,
+  /** Administración: 12 horas, una jornada, sin corte por inactividad… */
+  admin: 12 * 3600,
+  /** …y 12 horas como máximo desde el ingreso (D-020, excepción al estándar DIA 03 §3). */
+  adminMaximo: 12 * 3600,
 } as const;
 
 const produccion = process.env.NODE_ENV === "production";

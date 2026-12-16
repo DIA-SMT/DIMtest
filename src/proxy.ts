@@ -4,8 +4,8 @@ import { COOKIE, DURACION, firmar, opcionesCookie, verificar, type DatosSesionAd
 /**
  * El proxy NO es la barrera (cada página y acción vuelve a pedir la sesión). Hace dos cosas:
  *  1. Redirige por comodidad a quien llega sin sesión al panel o al portal.
- *  2. Renueva las sesiones mientras se usan: administración vence a los 60 minutos sin
- *     actividad (y a las 10 horas del ingreso); el relevador, a los 30 días sin usar.
+ *  2. Renueva las sesiones mientras se usan: administración vence a las 12 horas del
+ *     ingreso (D-020); el relevador, a los 30 días sin usar.
  */
 export async function proxy(pedido: NextRequest) {
   const { pathname } = pedido.nextUrl;
