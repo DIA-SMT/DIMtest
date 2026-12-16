@@ -4,6 +4,18 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-020 · La sesión del panel dura 12 horas (excepción al estándar 03)
+
+**Fecha:** 2026-12-16 · **Pidió:** DIA · **Cambia:** D-003 (60 minutos sin actividad y 10 horas como máximo)
+
+**Contexto.** El equipo trabaja con el panel abierto toda la jornada, entre reuniones y otras tareas. Con el corte a los 60 minutos sin actividad tenía que volver a ingresar varias veces por día.
+
+**Decisión.** La sesión del panel dura 12 horas desde el ingreso, sin corte por inactividad. Lo demás de D-003 sigue igual: `sesion_version` cierra las sesiones al cambiar la contraseña o desactivar a alguien, y se mantiene el límite de intentos. La sesión de los relevadores no cambia (30 días, D-002).
+
+**Consecuencias.** Una computadora que queda abierta con el panel sigue con acceso hasta 12 horas. Para eso está «Cerrar sesión», y desactivar a la persona corta su sesión enseguida.
+
+---
+
 ## D-019 · Seguimiento con la DIM: cada observación y cada sugerencia es un expediente
 
 **Fecha:** 2026-12-15 · **Pidió:** DIA · **Cambia:** D-017 (la respuesta única y «no ve las de los demás»)
