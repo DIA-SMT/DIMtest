@@ -4,6 +4,7 @@ import { ESTADOS_ABIERTOS, ESTADOS_ACTIVOS, type EstadoIncidencia } from "@/doma
 import type { Prioridad } from "@/domain/prioridades";
 import type { Resultado } from "@/domain/resultados";
 import type { Rol } from "@/domain/permisos";
+import { DE_LA_PERSONA, PRINCIPAL } from "@/features/relevamiento/persona";
 import { PROBARON } from "@/features/relevamiento/quien-revalida";
 
 const activos = [...ESTADOS_ACTIVOS];
@@ -54,7 +55,7 @@ export async function metricas(q: Consulta): Promise<Metricas> {
             (select count(*)::int from ultima where resultado = 'no_funciona') as no_funciona,
             (select count(*)::int from ultima where resultado = 'no_probado') as no_probado,
             (select count(*)::int from ejecuciones) as ejecuciones,
-            (select count(distinct relevador_id)::int from ejecuciones) as relevadores,
+            (select count(distinct ${PRINCIPAL()})::int from ejecuciones e join relevadores r on r.id = e.relevador_id) as relevadores,
             (select count(*)::int from incidencias where estado = any($1::text[])) as incidencias_abiertas,
             (select count(*)::int from incidencias where estado = 'cerrada') as incidencias_corregidas,
             (select count(*)::int from incidencias where estado = 'corregida') as incidencias_por_validar,
@@ -123,11 +124,15 @@ export async function opcionesModulos(q: Consulta): Promise<Opcion[]> {
   return filas.map((f) => ({ valor: f.codigo, etiqueta: `${f.codigo} · ${f.nombre}` }));
 }
 
-/** Relevadores con al menos una ejecución. Si dos se llaman igual, se distinguen por un sufijo del id. */
+/**
+ * Relevadores con al menos una ejecución, una vez por persona (perfil principal, D-022). Si dos
+ * se llaman igual, se distinguen por un sufijo del id.
+ */
 export async function opcionesRelevadores(q: Consulta): Promise<Opcion[]> {
   const filas = await q<{ id: string; nombre: string; repetido: boolean }>(
     `select r.id, r.nombre, count(*) over (partition by r.nombre_clave) > 1 as repetido
-       from relevadores r where exists (select 1 from ejecuciones e where e.relevador_id = r.id)
+       from relevadores r
+      where r.unificado_en is null and exists (select 1 from ejecuciones e where ${DE_LA_PERSONA("e.relevador_id", "r.id")})
       order by r.nombre`,
   );
   return filas.map((f) => ({ valor: f.id, etiqueta: f.repetido ? `${f.nombre} · #${f.id.slice(0, 4)}` : f.nombre }));
@@ -208,7 +213,7 @@ export async function listarEjecuciones(q: Consulta, f: FiltrosEjecuciones): Pro
        join modulos m on m.codigo = p.modulo_codigo
        left join inc on inc.prueba_codigo = e.prueba_codigo
       where ($1::text is null or m.codigo = $1)
-        and ($2::uuid is null or e.relevador_id = $2)
+        and ($2::uuid is null or ${DE_LA_PERSONA("e.relevador_id", "$2")})
         and ($3::text is null or e.resultado = $3)
         and ($4::text is null or inc.prioridad_max = $4)
         and ($5::timestamptz is null or e.creada_at >= $5)
@@ -401,7 +406,7 @@ export async function listarObservaciones(q: Consulta, f: FiltrosObservaciones):
        left join incidencias i on i.id = r.incidencia_id
       where btrim(e.observaciones) <> ''
         and ($1::text is null or m.codigo = $1)
-        and ($2::uuid is null or e.relevador_id = $2)
+        and ($2::uuid is null or ${DE_LA_PERSONA("e.relevador_id", "$2")})
         and ($3::text is null or e.resultado = $3)
         and ($4::text is null or coalesce(r.clasificacion, 'sin_revisar') = $4)
         and ($5::text is null or ${SIN_TILDES("e.observaciones")} like $5 or ${SIN_TILDES("e.caso_usado")} like $5
@@ -560,6 +565,11 @@ export interface RelevadorAdmin {
   sugerencias: number;
   ultima_ejecucion: Date | null;
   homonimos: number;
+  /** Perfil principal en el que el equipo lo unificó (D-022). */
+  unificado_en: string | null;
+  unificado_en_nombre: string | null;
+  unificado_por: string | null;
+  unificado_at: Date | null;
 }
 
 export async function listarRelevadores(q: Consulta): Promise<RelevadorAdmin[]> {
@@ -570,8 +580,10 @@ export async function listarRelevadores(q: Consulta): Promise<RelevadorAdmin[]> 
             (select count(*)::int from sugerencias s where s.relevador_id = r.id)
               + (select count(*)::int from mensajes_seguimiento m where m.relevador_id = r.id) as sugerencias,
             (select max(e.creada_at) from ejecuciones e where e.relevador_id = r.id) as ultima_ejecucion,
-            (count(*) over (partition by r.nombre_clave))::int as homonimos
-       from relevadores r order by r.ultimo_ingreso_at desc`,
+            (count(*) over (partition by r.nombre_clave))::int as homonimos,
+            r.unificado_en, p.nombre as unificado_en_nombre, r.unificado_por, r.unificado_at
+       from relevadores r left join relevadores p on p.id = r.unificado_en
+      order by r.ultimo_ingreso_at desc`,
   );
 }
 

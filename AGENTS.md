@@ -29,6 +29,7 @@ Sigue los estándares de la DIA (`estandares-dia`). Ante la duda, mandan ellos. 
 ## Seguridad
 - Dos sesiones distintas: relevador (solo nombre, `exigirRelevador()`) y equipo (correo y contraseña propios del panel, `exigirAdmin(permiso)`). El proxy no es la barrera: cada página, acción y route handler pide la suya.
 - Un nombre declarado no es una identidad verificada: nunca se fusionan relevadores solos por el nombre.
+  Los unifica el equipo desde el panel (D-022): para comparar un `relevador_id` con el de la sesión, usá `DE_LA_PERSONA` de `src/features/relevamiento/persona.ts`.
 - `ejecuciones`, `incidencia_eventos` y `auditoria` son solo inserción (trigger). Un resultado nuevo es una fila nueva.
 - Marcar una incidencia como corregida **no** cambia el resultado de la prueba: abre un pedido en `revalidaciones`.
 - RLS activado en todas las tablas, sin políticas (la app es la única puerta). Nunca loguear nombres, observaciones ni tokens.

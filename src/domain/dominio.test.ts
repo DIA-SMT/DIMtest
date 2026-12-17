@@ -3,7 +3,7 @@ import { problemasDeClave } from "@/lib/auth/clave";
 import datos from "./catalogo/catalogo-dim360.json";
 import { estadoPrueba, estaDisponible } from "./estado-prueba";
 import { ESTADOS_INCIDENCIA, transicionesDesde, validarTransicion, pideRevalidacion, cancelaRevalidacion } from "./incidencias";
-import { claveNombre, iniciales, normalizarNombre, problemaNombre, primerNombre, unirNombres } from "./nombres";
+import { claveNombre, iniciales, normalizarNombre, problemaNombre, primerNombre, nombresParecidos, unirNombres } from "./nombres";
 import { esCorreo, normalizarUsuario, problemaUsuario } from "./usuario-admin";
 import { puede } from "./permisos";
 import { compararPrioridad, prioridadMaxima, type Prioridad } from "./prioridades";
@@ -84,6 +84,17 @@ describe("nombres de relevadores", () => {
     expect(unirNombres(["Ana Díaz"])).toBe("Ana Díaz");
     expect(unirNombres(["Ana", "Luis"])).toBe("Ana y Luis");
     expect(unirNombres(["Ana", "Luis", "Sofía"])).toBe("Ana, Luis y Sofía");
+  });
+
+  it("detecta nombres parecidos sin confundir personas distintas", () => {
+    const p = (a: string, b: string) => nombresParecidos(claveNombre(a), claveNombre(b));
+    expect(p("David Moro", "David Sebastián Moro")).toBe(true);
+    expect(p("Gabriel Alejandro Trevisan", "Gabriel Trevisan")).toBe(true);
+    expect(p("Milagros Díaz", "Milagros Díaz López")).toBe(true);
+    expect(p("Milagros Díaz", "milagros  DIAZ")).toBe(false);
+    expect(p("Luis Pérez", "Luis Gómez")).toBe(false);
+    expect(p("Romina Díaz", "Milagros Díaz")).toBe(false);
+    expect(p("Ana María López", "Ana Lucía Pérez")).toBe(false);
   });
 });
 

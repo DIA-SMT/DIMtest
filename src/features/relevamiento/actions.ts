@@ -39,7 +39,7 @@ const RE_CODIGO = /^[A-Z]{2,4}-\d{2}$/;
 // ---------------------------------------------------------------------------
 
 export interface EstadoIngreso extends EstadoAccion {
-  confirmar?: { nombre: string; candidatos: { id: string; nombre: string; ultimoIngreso: string; ejecuciones: number }[] };
+  confirmar?: { nombre: string; parecido: boolean; candidatos: { id: string; nombre: string; ultimoIngreso: string; ejecuciones: number }[] };
 }
 
 async function terminarIngreso(r: Identificacion): Promise<EstadoIngreso> {
@@ -47,6 +47,7 @@ async function terminarIngreso(r: Identificacion): Promise<EstadoIngreso> {
     return {
       confirmar: {
         nombre: r.nombre,
+        parecido: r.parecido,
         candidatos: r.candidatos.map((c) => ({ id: c.id, nombre: c.nombre, ultimoIngreso: fechaHora(c.ultimoIngreso), ejecuciones: c.ejecuciones })),
       },
     };

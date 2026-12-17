@@ -10,6 +10,7 @@ import {
 } from "@/domain/sugerencias";
 import { ErrorDominio } from "@/lib/errores";
 import { auditar, type Actor } from "@/features/incidencias/servicio";
+import { DE_LA_PERSONA } from "@/features/relevamiento/persona";
 
 export interface NuevaSugerencia {
   tipo: TipoSugerencia;
@@ -64,7 +65,7 @@ export async function sugerenciasDeRelevador(q: Consulta, relevadorId: string): 
   }>(
     `select s.numero, s.tipo, m.nombre as modulo, s.titulo, s.detalle, s.estado, s.respuesta, s.respondida_at, s.creada_at
        from sugerencias s left join modulos m on m.codigo = s.modulo_codigo
-      where s.relevador_id = $1
+      where ${DE_LA_PERSONA("s.relevador_id", "$1")}
       order by s.creada_at desc, s.numero desc`,
     [relevadorId],
   );
