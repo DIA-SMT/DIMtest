@@ -6,6 +6,7 @@ import { claveNombre, normalizarNombre } from "@/domain/nombres";
 import type { Prioridad } from "@/domain/prioridades";
 import { NOMBRE_RESULTADO, requiereExplicacion, type Resultado } from "@/domain/resultados";
 import { ErrorDominio } from "@/lib/errores";
+import { ESPERA_A, PARA, PENDIENTE, PROBARON } from "./quien-revalida";
 
 // ---------------------------------------------------------------------------
 // Identificación
@@ -154,10 +155,15 @@ export interface FilaPrueba {
   ejecuciones: number;
   ultima: { resultado: Resultado; relevador: string; fecha: Date; observaciones: string } | null;
   reserva: { relevadorId: string; relevador: string; desde: Date; vence: Date } | null;
+  /** Hay que volver a probarla, pero le toca a quien la probó antes (D-021): sus nombres. */
+  esperaA: string[];
 }
 
-/** Todas las pruebas (o las de un módulo) con su último resultado, reserva y revalidación. */
-export async function estadoDePruebas(q: Consulta, modulo?: string): Promise<FilaPrueba[]> {
+/**
+ * Todas las pruebas (o las de un módulo) con su último resultado, reserva y revalidación. Con
+ * `relevadorId`, una prueba solo está «para volver a probar» si le toca a esa persona (D-021).
+ */
+export async function estadoDePruebas(q: Consulta, modulo?: string, relevadorId: string | null = null): Promise<FilaPrueba[]> {
   const filas = await q<{
     codigo: string;
     modulo_codigo: string;
@@ -175,6 +181,8 @@ export async function estadoDePruebas(q: Consulta, modulo?: string): Promise<Fil
     r_desde: Date | null;
     r_vence: Date | null;
     revalidar: boolean;
+    pendiente: boolean;
+    espera_a: string[];
   }>(
     `with ultima as (
        select distinct on (prueba_codigo) prueba_codigo, resultado, relevador_nombre, creada_at, observaciones
@@ -186,7 +194,9 @@ export async function estadoDePruebas(q: Consulta, modulo?: string): Promise<Fil
             coalesce(c.n, 0) as ejecuciones,
             u.resultado as u_resultado, u.relevador_nombre as u_relevador, u.creada_at as u_fecha, u.observaciones as u_observaciones,
             r.relevador_id as r_relevador_id, r.relevador_nombre as r_relevador, r.desde as r_desde, r.vence_at as r_vence,
-            exists (select 1 from revalidaciones v where v.prueba_codigo = p.codigo and v.ejecucion_id is null and v.cancelada_at is null) as revalidar
+            exists (select 1 from revalidaciones v where v.prueba_codigo = p.codigo and ${PENDIENTE()} and ($2::uuid is null or ${PARA("$2")})) as revalidar,
+            exists (select 1 from revalidaciones v where v.prueba_codigo = p.codigo and ${PENDIENTE()}) as pendiente,
+            ${ESPERA_A("p.codigo")} as espera_a
        from pruebas p
        join modulos m on m.codigo = p.modulo_codigo
        left join ultima u on u.prueba_codigo = p.codigo
@@ -194,7 +204,7 @@ export async function estadoDePruebas(q: Consulta, modulo?: string): Promise<Fil
        left join reservas r on r.prueba_codigo = p.codigo and r.vence_at > now()
       where ($1::text is null or p.modulo_codigo = $1)
       order by m.orden, p.numero`,
-    [modulo ?? null],
+    [modulo ?? null, relevadorId],
   );
   return filas.map((f) => ({
     codigo: f.codigo,
@@ -209,6 +219,7 @@ export async function estadoDePruebas(q: Consulta, modulo?: string): Promise<Fil
       ? { resultado: f.u_resultado, relevador: f.u_relevador ?? "", fecha: f.u_fecha!, observaciones: f.u_observaciones ?? "" }
       : null,
     reserva: f.r_relevador_id ? { relevadorId: f.r_relevador_id, relevador: f.r_relevador!, desde: f.r_desde!, vence: f.r_vence! } : null,
+    esperaA: f.pendiente && !f.revalidar ? f.espera_a : [],
   }));
 }
 
@@ -316,15 +327,26 @@ export interface PedidoRevalidacion {
   solucion: string;
 }
 
-export async function revalidacionesPendientes(q: Consulta, codigo: string): Promise<PedidoRevalidacion[]> {
+/** Los pedidos de revalidación pendientes de la prueba que le tocan a este relevador (D-021). */
+export async function revalidacionesPendientes(q: Consulta, codigo: string, relevadorId: string): Promise<PedidoRevalidacion[]> {
   const filas = await q<{ numero: number; solicitada_at: Date; solicitada_por: string; solucion_aplicada: string }>(
     `select i.numero, v.solicitada_at, v.solicitada_por, i.solucion_aplicada
        from revalidaciones v join incidencias i on i.id = v.incidencia_id
-      where v.prueba_codigo = $1 and v.ejecucion_id is null and v.cancelada_at is null
+      where v.prueba_codigo = $1 and ${PENDIENTE()} and ${PARA("$2")}
       order by v.solicitada_at`,
-    [codigo],
+    [codigo, relevadorId],
   );
   return filas.map((f) => ({ incidenciaNumero: f.numero, solicitadaAt: f.solicitada_at, solicitadaPor: f.solicitada_por, solucion: f.solucion_aplicada }));
+}
+
+/** Cuántos pedidos pendientes tiene la prueba, cuántos le tocan a este relevador y a quiénes esperan. */
+async function revalidacionDeLaPrueba(q: Consulta, codigo: string, relevadorId: string) {
+  const [r] = await q<{ pendientes: number; mias: number; espera_a: string[] }>(
+    `select count(*)::int as pendientes, (count(*) filter (where ${PARA("$2")}))::int as mias, ${ESPERA_A("$1")} as espera_a
+       from revalidaciones v where v.prueba_codigo = $1 and ${PENDIENTE()}`,
+    [codigo, relevadorId],
+  );
+  return { pendientes: r?.pendientes ?? 0, mias: r?.mias ?? 0, esperaA: r?.espera_a ?? [] };
 }
 
 /** Una prueba que el equipo corrigió y espera que un relevador vuelva a probar. */
@@ -336,16 +358,16 @@ export interface ParaVolverAProbar {
   pedidaAt: Date;
   /** Qué se corrigió (texto del equipo o del agente, sin limpiar). */
   solucion: string;
-  /** La reportó este relevador: su observación dio origen a la incidencia. */
+  /** La probó este relevador antes (D-021). Si no, el equipo la abrió a todos. */
   mia: boolean;
   /** Alguien más la está probando ahora. */
   probandoOtro: string | null;
 }
 
 /**
- * Las pruebas con pedido de revalidación pendiente, para avisarle al relevador: primero las
- * que reportó él, después las más recientes. Una prueba aparece una vez aunque tenga varias
- * incidencias corregidas.
+ * Las pruebas que este relevador tiene que volver a probar: las que probó antes y las que el
+ * equipo abrió a todos (D-021). Primero las suyas, después las más recientes. Una prueba
+ * aparece una vez aunque tenga varias incidencias corregidas.
  */
 export async function paraVolverAProbar(q: Consulta, relevadorId: string): Promise<ParaVolverAProbar[]> {
   const filas = await q<{
@@ -360,18 +382,14 @@ export async function paraVolverAProbar(q: Consulta, relevadorId: string): Promi
     `select v.prueba_codigo as codigo, p.que_probar, m.nombre as modulo,
             max(v.solicitada_at) as pedida_at,
             (array_agg(i.solucion_aplicada order by v.solicitada_at desc))[1] as solucion,
-            bool_or(
-              exists (select 1 from ejecuciones e where e.id = i.ejecucion_id and e.relevador_id = $1)
-              or exists (select 1 from revisiones_observacion r join ejecuciones e on e.id = r.ejecucion_id
-                          where r.incidencia_id = i.id and e.relevador_id = $1)
-            ) as mia,
+            bool_or($1::uuid in ${PROBARON("i.id")}) as mia,
             (select r.relevador_nombre from reservas r
               where r.prueba_codigo = v.prueba_codigo and r.vence_at > now() and r.relevador_id <> $1) as probando_otro
        from revalidaciones v
        join incidencias i on i.id = v.incidencia_id
        join pruebas p on p.codigo = v.prueba_codigo
        join modulos m on m.codigo = p.modulo_codigo
-      where v.ejecucion_id is null and v.cancelada_at is null
+      where ${PENDIENTE()} and ${PARA("$1")}
       group by v.prueba_codigo, p.que_probar, m.nombre
       order by mia desc, pedida_at desc, v.prueba_codigo`,
     [relevadorId],
@@ -387,10 +405,11 @@ export async function paraVolverAProbar(q: Consulta, relevadorId: string): Promi
   }));
 }
 
-/** Cuántas pruebas esperan que alguien las vuelva a probar (para la barra del portal). */
-export async function cuantasParaVolverAProbar(q: Consulta): Promise<number> {
+/** Cuántas pruebas tiene que volver a probar este relevador (para la barra del portal). */
+export async function cuantasParaVolverAProbar(q: Consulta, relevadorId: string): Promise<number> {
   const [r] = await q<{ n: number }>(
-    "select count(distinct prueba_codigo)::int as n from revalidaciones where ejecucion_id is null and cancelada_at is null",
+    `select count(distinct v.prueba_codigo)::int as n from revalidaciones v where ${PENDIENTE()} and ${PARA("$1")}`,
+    [relevadorId],
   );
   return r?.n ?? 0;
 }
@@ -408,6 +427,8 @@ interface Quien {
 export type ResultadoTomar =
   | { tipo: "tomada"; vence: Date }
   | { tipo: "ocupada"; por: string; desde: Date; vence: Date }
+  /** Hay que volver a probarla, pero le toca a quien la probó antes (D-021). */
+  | { tipo: "esperando"; para: string[] }
   | { tipo: "confirmar"; ultima: { relevador: string; fecha: Date; resultado: Resultado } };
 
 /**
@@ -433,14 +454,15 @@ export async function tomarPrueba(
     return { tipo: "ocupada", por: reserva.relevador_nombre, desde: reserva.desde, vence: reserva.vence_at };
   }
 
+  const rv = await revalidacionDeLaPrueba(q, codigo, quien.relevadorId);
+  if (rv.pendientes > 0 && rv.mias === 0) return { tipo: "esperando", para: rv.esperaA };
+
   if (!opciones.repetir && !(reserva?.vigente && esMia)) {
-    const [ultima] = await q<{ relevador_nombre: string; creada_at: Date; resultado: Resultado; revalidar: boolean }>(
-      `select e.relevador_nombre, e.creada_at, e.resultado,
-              exists (select 1 from revalidaciones v where v.prueba_codigo = $1 and v.ejecucion_id is null and v.cancelada_at is null) as revalidar
-         from ejecuciones e where e.prueba_codigo = $1 order by e.creada_at desc, e.numero desc limit 1`,
+    const [ultima] = await q<{ relevador_nombre: string; creada_at: Date; resultado: Resultado }>(
+      "select e.relevador_nombre, e.creada_at, e.resultado from ejecuciones e where e.prueba_codigo = $1 order by e.creada_at desc, e.numero desc limit 1",
       [codigo],
     );
-    if (ultima && !ultima.revalidar) {
+    if (ultima && rv.mias === 0) {
       return { tipo: "confirmar", ultima: { relevador: ultima.relevador_nombre, fecha: ultima.creada_at, resultado: ultima.resultado } };
     }
   }
@@ -518,11 +540,11 @@ export async function guardarEjecucion(q: Consulta, quien: Quien, d: DatosEjecuc
   );
   if (reserva && reserva.relevador_id !== quien.relevadorId) throw new ErrorDominio("reservada_por_otro");
 
-  const [previo] = await q<{ repetida: boolean; revalidacion: boolean }>(
-    `select exists (select 1 from ejecuciones where prueba_codigo = $1) as repetida,
-            exists (select 1 from revalidaciones where prueba_codigo = $1 and ejecucion_id is null and cancelada_at is null) as revalidacion`,
-    [d.codigo],
-  );
+  // Si hay que volver a probarla, le toca a quien la probó antes (D-021).
+  const rv = await revalidacionDeLaPrueba(q, d.codigo, quien.relevadorId);
+  if (rv.pendientes > 0 && rv.mias === 0) throw new ErrorDominio("revalidacion_de_otro");
+  const [hay] = await q<{ repetida: boolean }>("select exists (select 1 from ejecuciones where prueba_codigo = $1) as repetida", [d.codigo]);
+  const previo = { repetida: hay.repetida, revalidacion: rv.mias > 0 };
 
   const [e] = await q<{ id: string; numero: number }>(
     `insert into ejecuciones (prueba_codigo, relevador_id, sesion_id, relevador_nombre, resultado, observaciones, caso_usado,
@@ -551,10 +573,10 @@ export async function guardarEjecucion(q: Consulta, quien: Quien, d: DatosEjecuc
 
   // La nueva evaluación responde a los pedidos de revalidación: queda en el historial de cada incidencia.
   const resueltas = await q<{ incidencia_id: string }>(
-    `update revalidaciones set ejecucion_id = $2, resuelta_at = now()
-      where prueba_codigo = $1 and ejecucion_id is null and cancelada_at is null
-      returning incidencia_id`,
-    [d.codigo, e.id],
+    `update revalidaciones v set ejecucion_id = $2, resuelta_at = now()
+      where v.prueba_codigo = $1 and ${PENDIENTE()} and ${PARA("$3")}
+      returning v.incidencia_id`,
+    [d.codigo, e.id, quien.relevadorId],
   );
   for (const r of resueltas) {
     await q(
@@ -586,8 +608,8 @@ export async function guardarEjecucion(q: Consulta, quien: Quien, d: DatosEjecuc
 }
 
 /** La próxima prueba disponible del módulo (sin hacer o para revalidar, y sin reserva de otro). */
-export async function siguienteDisponible(q: Consulta, modulo: string, despuesDe?: string): Promise<string | null> {
-  const filas = (await estadoDePruebas(q, modulo)).filter((f) => f.estado === "sin_realizar" || f.estado === "revalidar");
+export async function siguienteDisponible(q: Consulta, modulo: string, despuesDe?: string, relevadorId: string | null = null): Promise<string | null> {
+  const filas = (await estadoDePruebas(q, modulo, relevadorId)).filter((f) => f.estado === "sin_realizar" || f.estado === "revalidar");
   const despues = despuesDe ? filas.find((f) => f.codigo > despuesDe && f.codigo.length >= despuesDe.length) : undefined;
   return (despues ?? filas[0])?.codigo ?? null;
 }

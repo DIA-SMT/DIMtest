@@ -97,6 +97,8 @@ export async function cambiarUsuarioAccion() {
 
 export interface EstadoTomar extends EstadoAccion {
   ocupada?: { por: string; desde: string; vence: string };
+  /** Le toca volver a probarla a quien la probó antes (D-021). */
+  esperando?: string[];
   confirmar?: { relevador: string; fecha: string; resultado: string };
 }
 
@@ -107,6 +109,7 @@ export async function tomarPruebaAccion(_previo: EstadoTomar, formData: FormData
   const repetir = formData.get("repetir") === "si";
   const r = await conBase((q) => tomarPrueba(q, codigo, relevador, { minutos: entorno.RESERVA_MINUTOS, repetir }));
   if (r.tipo === "ocupada") return { ocupada: { por: r.por, desde: hora(r.desde), vence: hora(r.vence) } };
+  if (r.tipo === "esperando") return { esperando: r.para };
   if (r.tipo === "confirmar") return { confirmar: { relevador: r.ultima.relevador, fecha: fechaHora(r.ultima.fecha), resultado: r.ultima.resultado } };
   redirect(`/relevamiento/prueba/${codigo}?paso=probar`);
 }

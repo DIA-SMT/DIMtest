@@ -61,3 +61,9 @@ export function iniciales(nombre: string): string {
   const ultima = palabras.length > 1 ? (palabras.at(-1) ?? "").charAt(0) : primera.charAt(1);
   return (primera.charAt(0) + ultima).toUpperCase();
 }
+
+/** «Ana», «Ana y Luis», «Ana, Luis y Sofía». */
+export function unirNombres(nombres: readonly string[]): string {
+  if (nombres.length <= 1) return nombres[0] ?? "";
+  return `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+}

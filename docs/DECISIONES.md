@@ -4,6 +4,23 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-021 · Vuelve a probar una corrección quien la probó antes
+
+**Fecha:** 2026-12-17 · **Pidió:** DIA
+
+**Contexto.** Cuando el equipo marcaba una incidencia como corregida, el pedido de volver a probarla le aparecía a todos los relevadores, más abajo del avance general, y lo podía tomar cualquiera. Quien la había probado (por ejemplo, Milagros Díaz con OTR-01 e INC-0036) conoce el caso y es quien mejor puede confirmar si ahora funciona.
+
+**Decisión.**
+- Un pedido de revalidación le toca a **quienes probaron esa incidencia**: quien hizo la observación que la originó, quienes hicieron las observaciones vinculadas y quienes ya la volvieron a probar. Solo esas personas la ven en «Para volver a probar» y en el contador de la barra, y solo ellas la pueden tomar y guardar.
+- En el inicio del portal, lo que le toca va **arriba de todo**, en una tarjeta propia. Se vuelve a probar con el mismo formulario de la primera vez: resultado, observación, caso usado y adjuntos.
+- Los demás ven la prueba como realizada, con «La vuelve a probar Milagros Díaz». Si intentan tomarla, se les explica y no se reserva.
+- Si nadie la había probado (la cargó el equipo), la puede volver a probar cualquiera.
+- Si esa persona no está, el equipo toca **«Abrir a todos los relevadores»** en la incidencia. Queda en el historial y desde ahí la puede tomar cualquiera.
+
+**Consecuencias.** Si una prueba tiene dos incidencias corregidas de personas distintas, cada una responde la suya: la prueba sigue para volver a probar hasta que responden las dos. La regla está en `src/features/relevamiento/quien-revalida.ts` y la usan el portal, el seguimiento y el panel.
+
+---
+
 ## D-020 · La sesión del panel dura 12 horas (excepción al estándar 03)
 
 **Fecha:** 2026-12-16 · **Pidió:** DIA · **Cambia:** D-003 (60 minutos sin actividad y 10 horas como máximo)

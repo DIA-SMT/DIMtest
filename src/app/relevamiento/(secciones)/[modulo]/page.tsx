@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, Clock } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, Clock, RotateCcw } from "lucide-react";
+import { unirNombres } from "@/domain/nombres";
 import { Aviso, BarraResultados, EstadoVacio, InsigniaEstadoPrueba, InsigniaPerfil, InsigniaResultado, LeyendaResultados } from "@/components/ui";
 import { CLASE_BOTON_PRIMARIO } from "@/components/formulario";
 import { estadoDePruebas, listarModulos, resumirPorModulo, type FilaPrueba } from "@/features/relevamiento/servicio";
@@ -39,7 +40,7 @@ export default async function PaginaModulo({
   const { ver, guardada, revalidada } = await searchParams;
   if (!/^[A-Z]{2,4}$/.test(codigo)) notFound();
 
-  const { modulos, filas } = await conBase(async (q) => ({ modulos: await listarModulos(q), filas: await estadoDePruebas(q, codigo) }));
+  const { modulos, filas } = await conBase(async (q) => ({ modulos: await listarModulos(q), filas: await estadoDePruebas(q, codigo, relevador.relevadorId) }));
   const modulo = modulos.find((m) => m.codigo === codigo);
   if (!modulo) notFound();
   const [resumen] = resumirPorModulo([modulo], filas);
@@ -167,6 +168,12 @@ export default async function PaginaModulo({
                   <p className="mt-1 text-sm text-texto-secundario">
                     <span className="font-medium text-texto">Esperado:</span> {f.resultadoEsperado}
                   </p>
+                  {f.esperaA.length ? (
+                    <p className="mt-3 flex items-center gap-1.5 text-sm text-texto-secundario">
+                      <RotateCcw aria-hidden="true" className="size-4" />
+                      Corregida: la vuelve a probar {unirNombres(f.esperaA)}
+                    </p>
+                  ) : null}
                   {f.reserva ? (
                     <p className="mt-3 flex items-center gap-1.5 text-sm text-advertencia">
                       <Clock aria-hidden="true" className="size-4" />

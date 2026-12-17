@@ -3,7 +3,7 @@ import { problemasDeClave } from "@/lib/auth/clave";
 import datos from "./catalogo/catalogo-dim360.json";
 import { estadoPrueba, estaDisponible } from "./estado-prueba";
 import { ESTADOS_INCIDENCIA, transicionesDesde, validarTransicion, pideRevalidacion, cancelaRevalidacion } from "./incidencias";
-import { claveNombre, iniciales, normalizarNombre, problemaNombre, primerNombre } from "./nombres";
+import { claveNombre, iniciales, normalizarNombre, problemaNombre, primerNombre, unirNombres } from "./nombres";
 import { esCorreo, normalizarUsuario, problemaUsuario } from "./usuario-admin";
 import { puede } from "./permisos";
 import { compararPrioridad, prioridadMaxima, type Prioridad } from "./prioridades";
@@ -80,6 +80,10 @@ describe("nombres de relevadores", () => {
     expect(iniciales("Luis Pérez")).toBe("LP");
     expect(iniciales("Equipo (desarrollo local)")).toBe("EL");
     expect(iniciales("Ágata")).toBe("ÁG");
+    expect(unirNombres([])).toBe("");
+    expect(unirNombres(["Ana Díaz"])).toBe("Ana Díaz");
+    expect(unirNombres(["Ana", "Luis"])).toBe("Ana y Luis");
+    expect(unirNombres(["Ana", "Luis", "Sofía"])).toBe("Ana, Luis y Sofía");
   });
 });
 

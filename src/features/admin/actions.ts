@@ -15,6 +15,7 @@ import { conBase } from "@/lib/db";
 import { claveDeError, mensajeError } from "@/lib/errores";
 import { log } from "@/lib/log";
 import {
+  abrirRevalidacion,
   adjuntarEvidencias,
   asignarResponsable,
   auditar,
@@ -200,6 +201,17 @@ export async function cambiarEstadoAccion(_previo: EstadoAccion, formData: FormD
   if (error) return error;
   revalidatePath(rutaIncidencia(formData));
   return { ok: true, mensaje: "Estado actualizado." };
+}
+
+/** D-021: la revalidación deja de esperar a quien la probó antes y la puede tomar cualquiera. */
+export async function abrirRevalidacionAccion(formData: FormData) {
+  const u = await adminConPermiso("revalidacion.pedir");
+  if (!u) return;
+  const id = String(formData.get("revalidacion") ?? "");
+  if (!UUID.test(id)) return;
+  await conBase((q) => abrirRevalidacion(q, u, id));
+  revalidatePath(rutaIncidencia(formData));
+  revalidatePath("/relevamiento", "layout");
 }
 
 export async function cambiarPrioridadAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
