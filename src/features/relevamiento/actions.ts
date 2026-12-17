@@ -25,8 +25,9 @@ import {
   confirmarIdentidad,
   guardarEjecucion,
   identificar,
-  ingresarConocido,
+  ingresarElegido,
   liberarReserva,
+  pasarRevalidacion,
   renovarReserva,
   tomarPrueba,
   type Identificacion,
@@ -74,13 +75,12 @@ export async function confirmarIdentidadAccion(_previo: EstadoIngreso, formData:
   return terminarIngreso(await conBase((q) => confirmarIdentidad(q, nombre, eleccion)));
 }
 
-/** Segundo ingreso: elige su nombre de la lista de este navegador. */
-export async function ingresarConocidoAccion(_previo: EstadoIngreso, formData: FormData): Promise<EstadoIngreso> {
+/** Tocó su tarjeta y confirmó que es esa persona (D-024). */
+export async function ingresarElegidoAccion(_previo: EstadoIngreso, formData: FormData): Promise<EstadoIngreso> {
   const id = String(formData.get("relevador") ?? "");
-  if (!/^[0-9a-f-]{36}$/.test(id)) return { error: "Elegí tu nombre de la lista." };
-  const conocidos = await relevadoresDelDispositivo();
-  const r = await conBase((q) => ingresarConocido(q, id, conocidos));
-  if (!r) return { error: "Ese nombre ya no está disponible en este navegador. Escribí tu nombre y apellido." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { error: "Elegí tu nombre de la lista." };
+  const r = await conBase((q) => ingresarElegido(q, id));
+  if (!r) return { error: "Ese nombre ya no está en la lista. Recargá la página." };
   return terminarIngreso(r);
 }
 
@@ -128,6 +128,21 @@ export async function liberarPruebaAccion(formData: FormData) {
   const codigo = String(formData.get("codigo") ?? "");
   if (RE_CODIGO.test(codigo)) await conBase((q) => liberarReserva(q, codigo, relevador.relevadorId));
   redirect(RE_CODIGO.test(codigo) ? `/relevamiento/prueba/${codigo}` : "/relevamiento");
+}
+
+/** Le pasa a otro relevador la prueba que le tocaba volver a probar (D-023). */
+export async function pasarRevalidacionAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const relevador = await exigirRelevador();
+  const codigo = String(formData.get("codigo") ?? "");
+  const destino = String(formData.get("destino") ?? "");
+  if (!RE_CODIGO.test(codigo)) return { error: mensajeError("prueba_inexistente") };
+  if (!destino) return { error: "Elegí a quién se la pasás." };
+  const r = await conBase((q) => pasarRevalidacion(q, relevador, codigo, destino));
+  if (r.tipo === "invalida") return { error: "Elegí a otra persona de la lista." };
+  if (r.tipo === "nada") return { error: "Esta prueba ya no te toca volver a probarla: recargá la página." };
+  log("revalidacion.pasada", { codigo });
+  revalidatePath("/relevamiento", "layout");
+  redirect(`/relevamiento?pasada=${codigo}`);
 }
 
 // ---------------------------------------------------------------------------

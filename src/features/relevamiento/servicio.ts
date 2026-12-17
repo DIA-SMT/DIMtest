@@ -7,7 +7,7 @@ import type { Prioridad } from "@/domain/prioridades";
 import { NOMBRE_RESULTADO, requiereExplicacion, type Resultado } from "@/domain/resultados";
 import { ErrorDominio } from "@/lib/errores";
 import { DE_LA_PERSONA, PRINCIPAL } from "./persona";
-import { ESPERA_A, PARA, PENDIENTE, PROBARON } from "./quien-revalida";
+import { ESPERA_A, PARA, PASABLE, PENDIENTE, PRINCIPAL_DE, PROBARON } from "./quien-revalida";
 
 // ---------------------------------------------------------------------------
 // Identificación
@@ -130,12 +130,17 @@ export async function relevadoresConocidos(q: Consulta, ids: string[]): Promise<
   );
 }
 
+/** Todos los relevadores, una tarjeta por persona (D-022), por nombre: el ingreso los muestra (D-024). */
+export async function relevadoresParaIngresar(q: Consulta): Promise<Conocido[]> {
+  return q<Conocido>("select r.id, r.nombre from relevadores r where r.unificado_en is null order by r.nombre_clave");
+}
+
 /**
- * Segundo ingreso: la persona elige su nombre de la lista de este navegador. Solo vale una persona
- * que haya ingresado desde este navegador: la lista no permite tomar el perfil de otra persona.
+ * La persona tocó su tarjeta en el ingreso y confirmó que es ella (D-024). Entra con el perfil
+ * principal. Un nombre declarado no es una identidad verificada: cualquiera puede elegir
+ * cualquier tarjeta, igual que antes podía escribir cualquier nombre.
  */
-export async function ingresarConocido(q: Consulta, id: string, conocidos: string[]): Promise<Identificacion | null> {
-  if (!(await principales(q, conocidos)).includes(id)) return null;
+export async function ingresarElegido(q: Consulta, id: string): Promise<Identificacion | null> {
   const [r] = await relevadoresConocidos(q, [id]);
   if (!r) return null;
   return { tipo: "listo", sesionId: await crearSesion(q, r.id), relevadorId: r.id, nombre: r.nombre, nuevo: false };
@@ -404,18 +409,30 @@ export interface PedidoRevalidacion {
   solicitadaAt: Date;
   solicitadaPor: string;
   solucion: string;
+  /** Quién le pasó este pedido al relevador (D-023). */
+  pasadaPor: string | null;
+  /** Se lo puede pasar a otro relevador: no está abierto a todos. */
+  pasable: boolean;
 }
 
 /** Los pedidos de revalidación pendientes de la prueba que le tocan a este relevador (D-021). */
 export async function revalidacionesPendientes(q: Consulta, codigo: string, relevadorId: string): Promise<PedidoRevalidacion[]> {
-  const filas = await q<{ numero: number; solicitada_at: Date; solicitada_por: string; solucion_aplicada: string }>(
-    `select i.numero, v.solicitada_at, v.solicitada_por, i.solucion_aplicada
+  const filas = await q<{ numero: number; solicitada_at: Date; solicitada_por: string; solucion_aplicada: string; asignada_por: string | null; pasable: boolean }>(
+    `select i.numero, v.solicitada_at, v.solicitada_por, i.solucion_aplicada,
+            case when v.asignada_a is not null then v.asignada_por end as asignada_por, ${PASABLE()} as pasable
        from revalidaciones v join incidencias i on i.id = v.incidencia_id
       where v.prueba_codigo = $1 and ${PENDIENTE()} and ${PARA("$2")}
       order by v.solicitada_at`,
     [codigo, relevadorId],
   );
-  return filas.map((f) => ({ incidenciaNumero: f.numero, solicitadaAt: f.solicitada_at, solicitadaPor: f.solicitada_por, solucion: f.solucion_aplicada }));
+  return filas.map((f) => ({
+    incidenciaNumero: f.numero,
+    solicitadaAt: f.solicitada_at,
+    solicitadaPor: f.solicitada_por,
+    solucion: f.solucion_aplicada,
+    pasadaPor: f.asignada_por,
+    pasable: f.pasable,
+  }));
 }
 
 /** Cuántos pedidos pendientes tiene la prueba, cuántos le tocan a este relevador y a quiénes esperan. */
@@ -437,8 +454,10 @@ export interface ParaVolverAProbar {
   pedidaAt: Date;
   /** Qué se corrigió (texto del equipo o del agente, sin limpiar). */
   solucion: string;
-  /** La probó este relevador antes (D-021). Si no, el equipo la abrió a todos. */
+  /** La probó este relevador antes (D-021). */
   mia: boolean;
+  /** Se la pasó otro relevador (D-023). Si no es suya ni se la pasaron, el equipo la abrió a todos. */
+  pasadaPor: string | null;
   /** Alguien más la está probando ahora. */
   probandoOtro: string | null;
 }
@@ -456,12 +475,14 @@ export async function paraVolverAProbar(q: Consulta, relevadorId: string): Promi
     pedida_at: Date;
     solucion: string | null;
     mia: boolean;
+    pasada_por: string | null;
     probando_otro: string | null;
   }>(
     `select v.prueba_codigo as codigo, p.que_probar, m.nombre as modulo,
             max(v.solicitada_at) as pedida_at,
             (array_agg(i.solucion_aplicada order by v.solicitada_at desc))[1] as solucion,
-            bool_or($1::uuid in ${PROBARON("i.id")}) as mia,
+            bool_or(${PRINCIPAL_DE("$1")} in ${PROBARON("i.id")}) as mia,
+            (array_agg(v.asignada_por order by v.asignada_at desc) filter (where v.asignada_a is not null))[1] as pasada_por,
             (select r.relevador_nombre from reservas r
               where r.prueba_codigo = v.prueba_codigo and r.vence_at > now() and r.relevador_id <> $1) as probando_otro
        from revalidaciones v
@@ -470,7 +491,7 @@ export async function paraVolverAProbar(q: Consulta, relevadorId: string): Promi
        join modulos m on m.codigo = p.modulo_codigo
       where ${PENDIENTE()} and ${PARA("$1")}
       group by v.prueba_codigo, p.que_probar, m.nombre
-      order by mia desc, pedida_at desc, v.prueba_codigo`,
+      order by bool_or(${PRINCIPAL_DE("$1")} in ${PROBARON("i.id")} or v.asignada_a is not null) desc, pedida_at desc, v.prueba_codigo`,
     [relevadorId],
   );
   return filas.map((f) => ({
@@ -480,6 +501,7 @@ export async function paraVolverAProbar(q: Consulta, relevadorId: string): Promi
     pedidaAt: f.pedida_at,
     solucion: f.solucion ?? "",
     mia: f.mia,
+    pasadaPor: f.pasada_por,
     probandoOtro: f.probando_otro,
   }));
 }
@@ -491,6 +513,65 @@ export async function cuantasParaVolverAProbar(q: Consulta, relevadorId: string)
     [relevadorId],
   );
   return r?.n ?? 0;
+}
+
+/** Un relevador al que se le puede pasar una prueba para volver a probar. */
+export interface OtroRelevador {
+  id: string;
+  nombre: string;
+}
+
+/** Los demás relevadores (una fila por persona, D-022), por nombre. */
+export async function otrosRelevadores(q: Consulta, relevadorId: string): Promise<OtroRelevador[]> {
+  return q<OtroRelevador>(
+    `select r.id, r.nombre from relevadores r
+      where r.unificado_en is null and r.id <> ${PRINCIPAL_DE("$1")}
+      order by r.nombre_clave`,
+    [relevadorId],
+  );
+}
+
+export type PaseRevalidacion = { tipo: "pasada"; para: string } | { tipo: "nada" } | { tipo: "invalida" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Quien tiene que volver a probar una corrección se la pasa a otro relevador (D-023): desde ese
+ * momento los pedidos pendientes de la prueba que le tocaban son de esa persona. Queda en el
+ * historial de cada incidencia. «nada»: no tenía pedidos para pasar.
+ */
+export async function pasarRevalidacion(
+  q: Consulta,
+  quien: { relevadorId: string; nombre: string },
+  codigo: string,
+  destinoId: string,
+): Promise<PaseRevalidacion> {
+  if (!UUID.test(destinoId)) return { tipo: "invalida" };
+  const [destino] = await q<{ id: string; nombre: string; mismo: boolean }>(
+    `select p.id, p.nombre, p.id = ${PRINCIPAL_DE("$2")} as mismo
+       from relevadores r join relevadores p on p.id = coalesce(r.unificado_en, r.id)
+      where r.id = $1::uuid`,
+    [destinoId, quien.relevadorId],
+  );
+  if (!destino || destino.mismo) return { tipo: "invalida" };
+
+  const pasadas = await q<{ incidencia_id: string }>(
+    `update revalidaciones v set asignada_a = $3, asignada_por = $4, asignada_at = now()
+      where v.prueba_codigo = $1 and ${PENDIENTE()} and ${PARA("$2")} and ${PASABLE()}
+      returning v.incidencia_id`,
+    [codigo, quien.relevadorId, destino.id, quien.nombre],
+  );
+  if (!pasadas.length) return { tipo: "nada" };
+  for (const p of pasadas) {
+    await q("update incidencias set actualizada_at = now() where id = $1", [p.incidencia_id]);
+    await q(
+      `insert into incidencia_eventos (incidencia_id, tipo, valor_nuevo, comentario, usuario_nombre)
+       values ($1, 'revalidacion', 'pasada', $2, $3)`,
+      [p.incidencia_id, `Se la pasó a ${destino.nombre} para que vuelva a probar ${codigo}.`, `${quien.nombre} (relevador)`],
+    );
+  }
+  await q("delete from reservas where prueba_codigo = $1 and relevador_id = $2", [codigo, quien.relevadorId]);
+  return { tipo: "pasada", para: destino.nombre };
 }
 
 // ---------------------------------------------------------------------------

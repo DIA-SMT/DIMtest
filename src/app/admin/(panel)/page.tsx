@@ -54,6 +54,8 @@ function textoActividad(a: Awaited<ReturnType<typeof actividadReciente>>[number]
         ? `pidió revalidar ${a.codigo} (${inc})`
         : a.valor === "abierta"
           ? `abrió a todos la revalidación de ${a.codigo} (${inc})`
+          : a.valor === "pasada"
+            ? `le pasó a otro relevador la revalidación de ${a.codigo} (${inc})`
           : `revalidó ${a.codigo} para ${inc}`;
     default:
       return `actualizó ${inc}`;

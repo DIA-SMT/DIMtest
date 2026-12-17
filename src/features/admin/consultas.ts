@@ -5,7 +5,7 @@ import type { Prioridad } from "@/domain/prioridades";
 import type { Resultado } from "@/domain/resultados";
 import type { Rol } from "@/domain/permisos";
 import { DE_LA_PERSONA, PRINCIPAL } from "@/features/relevamiento/persona";
-import { PROBARON } from "@/features/relevamiento/quien-revalida";
+import { PRINCIPAL_DE, PROBARON } from "@/features/relevamiento/quien-revalida";
 
 const activos = [...ESTADOS_ACTIVOS];
 const abiertos = [...ESTADOS_ABIERTOS];
@@ -334,7 +334,9 @@ export interface RevalidacionAdmin {
   /** El equipo la abrió a todos los relevadores (D-021). */
   abierta_at: Date | null;
   abierta_por: string | null;
-  /** A quiénes les toca volver a probarla: los que la probaron antes. Vacío: a cualquiera. */
+  /** Un relevador se la pasó a otro (D-023): `para` es esa persona. */
+  pasada_por: string | null;
+  /** A quiénes les toca volver a probarla: a quien se la pasaron o a los que la probaron antes. Vacío: a cualquiera. */
   para: string[];
 }
 
@@ -342,7 +344,10 @@ export async function revalidacionesDePrueba(q: Consulta, codigo: string): Promi
   return q<RevalidacionAdmin>(
     `select v.id, i.numero as incidencia_numero, v.solicitada_at, v.solicitada_por, v.resuelta_at, v.cancelada_at,
             e.resultado, e.relevador_nombre as relevador, v.abierta_at, v.abierta_por,
-            array(select distinct rl.nombre from relevadores rl where rl.id in ${PROBARON("v.incidencia_id")} order by 1) as para
+            case when v.asignada_a is not null then v.asignada_por end as pasada_por,
+            case when v.asignada_a is not null
+                 then array(select rl.nombre from relevadores rl where rl.id = ${PRINCIPAL_DE("v.asignada_a")})
+                 else array(select distinct rl.nombre from relevadores rl where rl.id in ${PROBARON("v.incidencia_id")} order by 1) end as para
        from revalidaciones v join incidencias i on i.id = v.incidencia_id left join ejecuciones e on e.id = v.ejecucion_id
       where v.prueba_codigo = $1 order by v.solicitada_at desc`,
     [codigo],

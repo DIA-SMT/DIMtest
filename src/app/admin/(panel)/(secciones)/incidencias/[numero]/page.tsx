@@ -57,6 +57,8 @@ function describirEvento(e: EventoIncidencia): string {
         ? "Pidió una nueva validación a la DIM"
         : e.valor_nuevo === "abierta"
           ? "Abrió la nueva validación a todos los relevadores"
+          : e.valor_nuevo === "pasada"
+            ? "Le pasó la nueva validación a otro relevador"
           : `Revalidó la prueba: ${e.valor_nuevo && esResultado(e.valor_nuevo) ? NOMBRE_RESULTADO[e.valor_nuevo] : e.valor_nuevo}`;
     case "agente":
       return AGENTE_DICE[e.valor_nuevo ?? ""] ?? "Agente";
@@ -289,7 +291,11 @@ export default async function DetalleIncidencia({ params, searchParams }: { para
                       </p>
                       {pendiente ? (
                         <p className="text-texto-secundario">
-                          {deQuienProbo ? (
+                          {deQuienProbo && r.pasada_por ? (
+                            <>
+                              La vuelve a probar <strong className="text-texto">{unirNombres(r.para)}</strong>: se la pasó {r.pasada_por}.
+                            </>
+                          ) : deQuienProbo ? (
                             <>
                               La vuelve a probar <strong className="text-texto">{unirNombres(r.para)}</strong>, que la probó antes.
                             </>
