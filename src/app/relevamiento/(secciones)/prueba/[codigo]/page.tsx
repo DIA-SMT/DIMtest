@@ -4,11 +4,13 @@ import { ArrowLeft, Clock, FileText, History, Image as ImagenIcono, RotateCcw } 
 import { Aviso, InsigniaEstadoPrueba, InsigniaPerfil, InsigniaPrioridad, InsigniaResultado } from "@/components/ui";
 import { FormEjecucion } from "@/features/relevamiento/components/form-ejecucion";
 import { PanelTomar } from "@/features/relevamiento/components/panel-tomar";
+import { PasarRevalidacion } from "@/features/relevamiento/components/pasar-revalidacion";
 import {
   estadoDePruebas,
   historialDePrueba,
   listarModulos,
   reservaPropia,
+  otrosRelevadores,
   revalidacionesPendientes,
 } from "@/features/relevamiento/servicio";
 import { exigirRelevador } from "@/lib/auth/relevador";
@@ -45,11 +47,12 @@ export default async function PaginaPrueba({
       modulo: (await listarModulos(q)).find((m) => m.codigo === moduloCodigo)!,
       historial: await historialDePrueba(q, codigo),
       revalidaciones: await revalidacionesPendientes(q, codigo, relevador.relevadorId),
+      otros: await otrosRelevadores(q, relevador.relevadorId),
       miReserva: await reservaPropia(q, codigo, relevador.relevadorId),
     };
   });
   if (!datos) notFound();
-  const { fila, modulo, historial, revalidaciones, miReserva } = datos;
+  const { fila, modulo, historial, revalidaciones, otros, miReserva } = datos;
   const deOtro = fila.reserva && fila.reserva.relevadorId !== relevador.relevadorId ? fila.reserva : null;
   const probando = paso === "probar" && !!miReserva;
 
@@ -94,12 +97,14 @@ export default async function PaginaPrueba({
             {revalidaciones.map((r) => (
               <li key={r.incidenciaNumero}>
                 <strong>{numeroIncidencia(r.incidenciaNumero)}</strong> · pedido el {fechaHora(r.solicitadaAt)}
+                {r.pasadaPor ? ` · te la pasó ${r.pasadaPor}` : ""}
                 {solucionParaRelevador(r.solucion, 600) ? (
                   <span className="block text-texto-secundario">Qué se corrigió: {solucionParaRelevador(r.solucion, 600)}</span>
                 ) : null}
               </li>
             ))}
           </ul>
+          {revalidaciones.some((r) => r.pasable) && !probando ? <PasarRevalidacion codigo={fila.codigo} otros={otros} /> : null}
         </Aviso>
       ) : null}
 
@@ -118,8 +123,8 @@ export default async function PaginaPrueba({
         ) : fila.esperaA.length ? (
           <Aviso tipo="info" titulo={`La vuelve a probar ${unirNombres(fila.esperaA)}`}>
             <p>
-              El equipo corrigió un problema de esta prueba. Como {fila.esperaA.length === 1 ? "fue quien la probó" : "fueron quienes la probaron"}, le
-              {fila.esperaA.length === 1 ? "" : "s"} toca confirmar si ahora funciona. Elegí otra prueba pendiente.
+              El equipo corrigió un problema de esta prueba y le{fila.esperaA.length === 1 ? "" : "s"} toca confirmar si ahora funciona. Elegí otra
+              prueba pendiente.
             </p>
           </Aviso>
         ) : probando ? (

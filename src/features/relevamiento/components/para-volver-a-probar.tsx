@@ -5,8 +5,8 @@ import { fecha } from "@/lib/fechas";
 import type { ParaVolverAProbar } from "../servicio";
 
 /**
- * Lo que el equipo corrigió y le toca volver a probar a este relevador: lo que probó antes y lo
- * que el equipo abrió a todos (D-021). Va arriba de todo en el inicio. Queda hasta que lo vuelve
+ * Lo que el equipo corrigió y le toca volver a probar a este relevador: lo que probó antes, lo que
+ * le pasó otro relevador (D-023) y lo que el equipo abrió a todos (D-021). Va arriba de todo en el inicio. Queda hasta que lo vuelve
  * a probar: esa nueva evaluación es la que confirma (o no) la corrección.
  */
 export function ListaParaVolverAProbar({ pruebas, nombre }: { pruebas: ParaVolverAProbar[]; nombre: string }) {
@@ -41,7 +41,9 @@ export function ListaParaVolverAProbar({ pruebas, nombre }: { pruebas: ParaVolve
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-control bg-institucional px-2 py-1 font-mono text-xs font-bold text-white">{p.codigo}</span>
-                  {p.mia ? (
+                  {p.pasadaPor ? (
+                    <span className="rounded-full bg-amarillo px-2 py-0.5 text-xs font-bold text-institucional">Te la pasó {p.pasadaPor}</span>
+                  ) : p.mia ? (
                     <span className="rounded-full bg-amarillo px-2 py-0.5 text-xs font-bold text-institucional">La probaste vos</span>
                   ) : (
                     <span className="rounded-full bg-superficie-azul px-2 py-0.5 text-xs font-bold text-primario-oscuro">Abierta a todos</span>

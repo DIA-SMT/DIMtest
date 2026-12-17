@@ -4,16 +4,19 @@ import { PantallaIngreso } from "@/components/ingreso";
 import { FormIngreso } from "@/features/relevamiento/components/form-ingreso";
 import { leerRelevador, relevadoresDelDispositivo } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
-import { relevadoresConocidos } from "@/features/relevamiento/servicio";
+import { relevadoresConocidos, relevadoresParaIngresar } from "@/features/relevamiento/servicio";
 import { TOTAL_MODULOS, TOTAL_PRUEBAS } from "@/domain/catalogo/catalogo";
 
 export const metadata = { title: "Ingreso al relevamiento" };
 
-/** Ingreso del personal de la DIM: solo nombre y apellido. */
+/** Ingreso del personal de la DIM: una tarjeta por persona, o «Soy nuevo/a» con nombre y apellido (D-024). */
 export default async function Ingreso() {
   if (await leerRelevador()) redirect("/relevamiento");
   const ids = await relevadoresDelDispositivo();
-  const conocidos = ids.length ? await conBase((q) => relevadoresConocidos(q, ids)) : [];
+  const { relevadores, conocidos } = await conBase(async (q) => ({
+    relevadores: await relevadoresParaIngresar(q),
+    conocidos: ids.length ? await relevadoresConocidos(q, ids) : [],
+  }));
 
   return (
     <PantallaIngreso
@@ -33,17 +36,18 @@ export default async function Ingreso() {
         { icono: MessageSquareText, texto: "Dejá el caso que usaste y lo que viste" },
       ]}
       icono={UserRound}
-      tituloTarjeta="Ingresá para empezar"
+      tituloTarjeta="¿Quién sos?"
+      ancha
       bajada={
         <p>
-          {conocidos.length
-            ? "Elegí tu nombre de la lista. Si es tu primera vez en este navegador, escribilo."
+          {relevadores.length
+            ? "Tocá tu nombre para empezar. Si es tu primera vez, tocá «Soy nuevo/a»."
             : "Solo necesitamos tu nombre. No hace falta registrarse ni crear una contraseña."}
         </p>
       }
       nota={<p>Tus datos se usan solo para registrar quién hizo cada prueba (Ley 25.326 de Protección de Datos Personales).</p>}
     >
-      <FormIngreso conocidos={conocidos} />
+      <FormIngreso relevadores={relevadores} conocidos={conocidos} />
     </PantallaIngreso>
   );
 }

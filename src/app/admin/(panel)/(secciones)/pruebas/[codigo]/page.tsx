@@ -179,7 +179,7 @@ export default async function DetallePruebaAdmin({ params }: { params: Promise<{
                       ) : r.cancelada_at ? (
                         "Cancelada"
                       ) : (
-                        `Pendiente: ${r.para.length && !r.abierta_at ? `la vuelve a probar ${unirNombres(r.para)}` : "la puede volver a probar cualquier relevador"}`
+                        `Pendiente: ${r.para.length && !r.abierta_at ? `la vuelve a probar ${unirNombres(r.para)}${r.pasada_por ? ` (se la pasó ${r.pasada_por})` : ""}` : "la puede volver a probar cualquier relevador"}`
                       )}
                     </p>
                   </li>

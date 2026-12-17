@@ -17,16 +17,31 @@ export const PROBARON = (inc: string) => `(
   )
 )`;
 
+/** El perfil principal del relevador `rel` (un parámetro o una columna, D-022). */
+export const PRINCIPAL_DE = (rel: string) => `(select coalesce(px.unificado_en, px.id) from relevadores px where px.id = ${rel}::uuid)`;
+
 /**
- * El pedido `v` lo puede responder el relevador `rel` (un parámetro, p. ej. "$2"): lo probó
- * antes, el equipo lo abrió a todos, o nadie la había probado (la cargó el equipo).
+ * El pedido `v` lo puede responder el relevador `rel` (un parámetro, p. ej. "$2"):
+ *  - el equipo lo abrió a todos;
+ *  - alguien se lo pasó a esa persona (D-023): desde entonces es solo suyo;
+ *  - si no se lo pasaron a nadie, lo probó antes, o nadie la había probado (la cargó el equipo).
  */
-export const PARA = (rel: string, v = "v") =>
-  `(${v}.abierta_at is not null or not exists ${PROBARON(`${v}.incidencia_id`)} or ${rel}::uuid in ${PROBARON(`${v}.incidencia_id`)})`;
+export const PARA = (rel: string, v = "v") => `(
+  ${v}.abierta_at is not null
+  or (${v}.asignada_a is not null and ${PRINCIPAL_DE(`${v}.asignada_a`)} = ${PRINCIPAL_DE(rel)})
+  or (${v}.asignada_a is null and (not exists ${PROBARON(`${v}.incidencia_id`)} or ${PRINCIPAL_DE(rel)} in ${PROBARON(`${v}.incidencia_id`)}))
+)`;
+
+/**
+ * El pedido `v` se puede pasar a otro relevador (D-023): no está abierto a todos y le tocaba a
+ * alguien en particular (a quien lo probó o a quien se lo pasaron).
+ */
+export const PASABLE = (v = "v") => `(${v}.abierta_at is null and (${v}.asignada_a is not null or exists ${PROBARON(`${v}.incidencia_id`)}))`;
 
 /** Los nombres de quienes pueden responder los pedidos pendientes de la prueba `codigo`. */
 export const ESPERA_A = (codigo: string) => `array(
   select distinct rl.nombre from revalidaciones ve, relevadores rl
-   where ve.prueba_codigo = ${codigo} and ${PENDIENTE("ve")} and ve.abierta_at is null and rl.id in ${PROBARON("ve.incidencia_id")}
+   where ve.prueba_codigo = ${codigo} and ${PENDIENTE("ve")} and ve.abierta_at is null
+     and (case when ve.asignada_a is not null then rl.id = ${PRINCIPAL_DE("ve.asignada_a")} else rl.id in ${PROBARON("ve.incidencia_id")} end)
    order by 1
 )`;

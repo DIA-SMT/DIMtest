@@ -14,8 +14,9 @@ import type { Resultado } from "@/domain/resultados";
 
 export const metadata = { title: "Módulos" };
 
-export default async function InicioRelevamiento() {
+export default async function InicioRelevamiento({ searchParams }: { searchParams: Promise<{ pasada?: string }> }) {
   const relevador = await exigirRelevador();
+  const { pasada } = await searchParams;
   const { modulos, filas, revalidar, expedientes } = await conBase(async (q) => ({
     modulos: await listarModulos(q),
     filas: await estadoDePruebas(q, undefined, relevador.relevadorId),
@@ -68,6 +69,13 @@ export default async function InicioRelevamiento() {
       </Portada>
 
       <div className={`${CONTENEDOR_ANGOSTO} space-y-9 pb-10`}>
+        {pasada && /^[A-Z]{2,4}-\d{2}$/.test(pasada) ? (
+          <div className="relative z-[4] mt-2">
+            <Aviso tipo="exito" titulo={`Listo: le pasaste ${pasada} a otra persona`}>
+              Ya le aparece en su inicio para que la vuelva a probar. A vos dejó de aparecerte.
+            </Aviso>
+          </div>
+        ) : null}
         {revalidar.length > 0 ? <ListaParaVolverAProbar pruebas={revalidar} nombre={primerNombre(relevador.nombre)} /> : null}
 
         <section className="relative z-[4] mt-2 space-y-4">

@@ -4,6 +4,39 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-024 · El ingreso muestra una tarjeta por relevador y «Soy nuevo/a»
+
+**Fecha:** 2026-12-17 · **Pidió:** DIA · **Cambia:** D-002 y D-012 (ingreso con nombre)
+
+**Contexto.** Cada vez que alguien entraba desde otro navegador escribía su nombre de nuevo, y una variante («Juan Pablo», «Juan Pablol») creaba otro perfil. El «¿Sos vos?» de D-022 ayuda, pero no evita los errores de tipeo.
+
+**Decisión.**
+- El ingreso muestra una **tarjeta por persona** (los perfiles unificados no aparecen aparte), con nombre y apellido completos, ordenadas por nombre y a la vista apenas se abre el ingreso (sin buscador). Primero van las que ya entraron desde ese navegador.
+- La persona toca su tarjeta y confirma: «¿Sos …? Lo que registres va a quedar a tu nombre».
+- Quien entra por primera vez toca **«Soy nuevo/a»** y escribe su nombre y apellido. Pasa por el mismo control que antes: si el nombre es igual o parecido al de alguien, se le pregunta «¿Sos vos?». Desde ahí tiene su tarjeta.
+- Ya no hace falta haber entrado antes desde ese navegador para elegir un nombre de la lista. No cambia la seguridad: un nombre declarado nunca fue una identidad verificada (D-002), y antes también se podía escribir cualquier nombre.
+
+**Consecuencias.** La lista de nombres de quienes participan queda a la vista de quien abra la dirección del relevamiento. La DIA lo aceptó para que la DIM entre más rápido y sin inventar nombres. Un perfil que el equipo borra o unifica deja de aparecer en el ingreso.
+
+---
+
+## D-023 · Quien tiene que volver a probar una corrección se la puede pasar a otro relevador
+
+**Fecha:** 2026-12-17 · **Pidió:** DIA · **Amplía:** D-021
+
+**Contexto.** Desde D-021, una prueba corregida le aparece para volver a probar solo a quien la probó. Quien la probó puede no tener tiempo, o saber que otra persona del equipo la conoce mejor.
+
+**Decisión.**
+- En la página de la prueba, quien la tiene para volver a probar ve **«¿Que la pruebe otra persona?»** y elige a otro relevador de la lista (una fila por persona, D-022).
+- Desde ese momento los pedidos pendientes de esa prueba son de esa persona. Le aparecen en su inicio con «Te la pasó …» y dejan de aparecerle a quien se los pasó, y también a los demás que la habían probado. Esa persona los puede responder o volver a pasar.
+- Queda en el historial de la incidencia («Le pasó la nueva validación a otro relevador»). En el panel se ve a quién le toca y quién se la pasó.
+- Un pedido abierto a todos (D-021) no se pasa: ya lo puede tomar cualquiera.
+- El equipo sigue pudiendo abrirlo a todos.
+
+**Consecuencias.** Migración `revalidaciones.asignada_a`, `asignada_por` y `asignada_at`. Si se borra el perfil al que se la pasaron, vuelve a quienes la probaron. La regla sigue viviendo en `src/features/relevamiento/quien-revalida.ts` (`PARA` y `PASABLE`).
+
+---
+
 ## D-022 · Relevadores repetidos: «¿Sos vos?» ante un nombre parecido y unificación desde el panel
 
 **Fecha:** 2026-12-17 · **Pidió:** DIA · **Amplía:** D-002 y D-012

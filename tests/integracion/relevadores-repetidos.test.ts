@@ -8,9 +8,10 @@ import {
   cuantasParaVolverAProbar,
   guardarEjecucion,
   identificar,
-  ingresarConocido,
+  ingresarElegido,
   paraVolverAProbar,
   relevadoresConocidos,
+  relevadoresParaIngresar,
   separarRelevador,
   unificarRelevadores,
 } from "@/features/relevamiento/servicio";
@@ -110,7 +111,9 @@ describe("unificar dos perfiles de la misma persona", () => {
 
   it("desde el navegador del perfil unificado entra como la persona principal", async () => {
     expect(await base.tx((q) => relevadoresConocidos(q, [david.relevadorId]))).toEqual([{ id: davidSebastian.relevadorId, nombre: "David Sebastián Moro" }]);
-    const r = await base.tx((q) => ingresarConocido(q, davidSebastian.relevadorId, [david.relevadorId]));
+    // Su tarjeta vieja ya no aparece en el ingreso, y si alguien entra con ese perfil, entra la persona principal.
+    expect((await base.tx((q) => relevadoresParaIngresar(q))).map((x) => x.nombre)).not.toContain("David Moro");
+    const r = await base.tx((q) => ingresarElegido(q, david.relevadorId));
     expect(r).toMatchObject({ tipo: "listo", relevadorId: davidSebastian.relevadorId });
     // Escribir el nombre viejo también lleva a la persona principal.
     const otra = await base.tx((q) => identificar(q, "David Moro", [david.relevadorId]));
