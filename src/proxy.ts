@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE, DURACION, firmar, opcionesCookie, verificar, type DatosSesionAdmin, type DatosSesionRelevador } from "@/lib/auth/tokens";
+import { COOKIE, DURACION, firmar, opcionesCookie, verificar, type DatosSesionAdmin, type DatosSesionRelevador, type DatosVista } from "@/lib/auth/tokens";
 
 /**
  * El proxy NO es la barrera (cada página y acción vuelve a pedir la sesión). Hace dos cosas:
@@ -35,6 +35,8 @@ export async function proxy(pedido: NextRequest) {
 
   if (pathname.startsWith("/relevamiento")) {
     const datos = await verificar<DatosSesionRelevador>("relevador", pedido.cookies.get(COOKIE.relevador)?.value);
+    // El equipo mirando como un relevador (D-025): la página verifica la vista y la sesión del panel.
+    if (!datos && (await verificar<DatosVista>("vista", pedido.cookies.get(COOKIE.vista)?.value))) return NextResponse.next();
     if (!datos) {
       const url = pedido.nextUrl.clone();
       url.pathname = "/";

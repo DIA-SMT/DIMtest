@@ -13,6 +13,7 @@ import {
   emitirSesionRelevador,
   exigirRelevador,
   leerRelevador,
+  leerVista,
   relevadoresDelDispositivo,
 } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
@@ -117,7 +118,7 @@ export async function tomarPruebaAccion(_previo: EstadoTomar, formData: FormData
 
 /** La llama el formulario abierto cada pocos minutos. */
 export async function renovarReservaAccion(codigo: string): Promise<{ vence: string | null }> {
-  const relevador = await leerRelevador();
+  const relevador = (await leerVista()) ? null : await leerRelevador();
   if (!relevador || !RE_CODIGO.test(codigo)) return { vence: null };
   const vence = await conBase((q) => renovarReserva(q, codigo, relevador.relevadorId, entorno.RESERVA_MINUTOS));
   return { vence: vence ? hora(vence) : null };

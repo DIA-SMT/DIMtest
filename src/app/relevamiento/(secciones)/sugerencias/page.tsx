@@ -7,7 +7,7 @@ import { listarModulos } from "@/features/relevamiento/servicio";
 import { sugerenciasDeRelevador } from "@/features/sugerencias/servicio";
 import { InsigniaNovedad } from "@/features/seguimiento/components/insignias";
 import { listarExpedientes } from "@/features/seguimiento/servicio";
-import { exigirRelevador } from "@/lib/auth/relevador";
+import { relevadorParaMirar } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { fecha } from "@/lib/fechas";
 import { primerNombre } from "@/domain/nombres";
@@ -15,7 +15,7 @@ import { primerNombre } from "@/domain/nombres";
 export const metadata = { title: "Sugerencias" };
 
 export default async function PaginaSugerencias({ searchParams }: { searchParams: Promise<{ enviada?: string }> }) {
-  const relevador = await exigirRelevador();
+  const relevador = await relevadorParaMirar();
   const { enviada } = await searchParams;
   const { modulos, propias, expedientes } = await conBase(async (q) => ({
     modulos: await listarModulos(q),

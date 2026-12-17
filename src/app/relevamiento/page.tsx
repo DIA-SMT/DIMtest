@@ -4,7 +4,7 @@ import { ListaParaVolverAProbar } from "@/features/relevamiento/components/para-
 import { Aviso, BarraResultados, CLASE_PORTADA_PRINCIPAL, CLASE_PORTADA_SECUNDARIA, CONTENEDOR_ANGOSTO, LeyendaResultados, Portada, TituloSeccion } from "@/components/ui";
 import { estadoDePruebas, listarModulos, paraVolverAProbar, resumirPorModulo } from "@/features/relevamiento/servicio";
 import { listarExpedientes } from "@/features/seguimiento/servicio";
-import { exigirRelevador } from "@/lib/auth/relevador";
+import { relevadorParaMirar } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { catalogo } from "@/domain/catalogo/catalogo";
 import { primerNombre } from "@/domain/nombres";
@@ -14,9 +14,9 @@ import type { Resultado } from "@/domain/resultados";
 
 export const metadata = { title: "Módulos" };
 
-export default async function InicioRelevamiento({ searchParams }: { searchParams: Promise<{ pasada?: string }> }) {
-  const relevador = await exigirRelevador();
-  const { pasada } = await searchParams;
+export default async function InicioRelevamiento({ searchParams }: { searchParams: Promise<{ pasada?: string; "solo-mirar"?: string }> }) {
+  const relevador = await relevadorParaMirar();
+  const { pasada, "solo-mirar": soloMirar } = await searchParams;
   const { modulos, filas, revalidar, expedientes } = await conBase(async (q) => ({
     modulos: await listarModulos(q),
     filas: await estadoDePruebas(q, undefined, relevador.relevadorId),
@@ -69,6 +69,13 @@ export default async function InicioRelevamiento({ searchParams }: { searchParam
       </Portada>
 
       <div className={`${CONTENEDOR_ANGOSTO} space-y-9 pb-10`}>
+        {soloMirar && relevador.vistaDe ? (
+          <div className="relative z-[4] mt-2">
+            <Aviso tipo="advertencia" titulo="No se guardó nada">
+              Estás mirando el portal como {relevador.nombre}: los botones se ven igual que para esa persona, pero no registran nada.
+            </Aviso>
+          </div>
+        ) : null}
         {pasada && /^[A-Z]{2,4}-\d{2}$/.test(pasada) ? (
           <div className="relative z-[4] mt-2">
             <Aviso tipo="exito" titulo={`Listo: le pasaste ${pasada} a otra persona`}>

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { Eye, Users } from "lucide-react";
 import { Aviso, EncabezadoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
 import { CLASE_BOTON_COMPACTO } from "@/components/formulario";
 import { nombresParecidos, unirNombres } from "@/domain/nombres";
 import { puede } from "@/domain/permisos";
-import { separarRelevadorAccion } from "@/features/admin/actions";
+import { separarRelevadorAccion, verComoRelevadorAccion } from "@/features/admin/actions";
 import { listarRelevadores, type RelevadorAdmin } from "@/features/admin/consultas";
 import { BorrarRelevador } from "@/features/admin/components/borrar-relevador";
 import { CLASE_TABLA, CLASE_TD, CLASE_TH, CLASE_THEAD } from "@/features/admin/components/filtros";
@@ -33,7 +33,7 @@ export default async function Relevadores() {
       <EncabezadoPagina
         antetitulo="Personal de la DIM"
         titulo="Relevadores"
-        descripcion={`Cada relevador se identificó solo con nombre y apellido: es un nombre declarado, no una identidad verificada. Cada ejecución queda atada además a la sesión interna desde la que se hizo.${puedeGestionar ? " Se puede borrar a quien todavía no registró pruebas, y unificar dos perfiles de la misma persona." : ""}`}
+        descripcion={`Cada relevador se identificó solo con nombre y apellido: es un nombre declarado, no una identidad verificada. Cada ejecución queda atada además a la sesión interna desde la que se hizo. Con «Ver su portal» ves lo mismo que esa persona, sin registrar nada.${puedeGestionar ? " Se puede borrar a quien todavía no registró pruebas, y unificar dos perfiles de la misma persona." : ""}`}
       />
       {conDudas > 0 ? (
         <Aviso tipo="advertencia" titulo="Hay perfiles que pueden ser de la misma persona">
@@ -90,6 +90,16 @@ export default async function Relevadores() {
                             {total === 1 ? "1 prueba" : `${total} pruebas`} entre sus {suyos.length + 1} perfiles
                           </span>
                         ) : null}
+                        <form action={verComoRelevadorAccion} className="mt-1.5">
+                          <input type="hidden" name="id" value={r.id} />
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-primario-oscuro underline-offset-2 hover:underline"
+                          >
+                            <Eye aria-hidden="true" className="size-3.5" />
+                            Ver su portal<span className="sr-only">: {r.nombre}</span>
+                          </button>
+                        </form>
                       </td>
                       <td className={`${CLASE_TD} font-mono text-xs text-texto-secundario`}>#{r.id.slice(0, 8)}</td>
                       <td className={`${CLASE_TD} text-right tabular-nums`}>{r.ejecuciones}</td>

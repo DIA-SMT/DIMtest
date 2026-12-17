@@ -13,7 +13,7 @@ import {
   otrosRelevadores,
   revalidacionesPendientes,
 } from "@/features/relevamiento/servicio";
-import { exigirRelevador } from "@/lib/auth/relevador";
+import { relevadorParaMirar } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { fechaHora, hora } from "@/lib/fechas";
 import { numeroIncidencia, tamanoArchivo } from "@/lib/formato";
@@ -32,7 +32,7 @@ export default async function PaginaPrueba({
   params: Promise<{ codigo: string }>;
   searchParams: Promise<{ paso?: string }>;
 }) {
-  const relevador = await exigirRelevador();
+  const relevador = await relevadorParaMirar();
   const { codigo } = await params;
   const { paso } = await searchParams;
   if (!/^[A-Z]{2,4}-\d{2}$/.test(codigo)) notFound();

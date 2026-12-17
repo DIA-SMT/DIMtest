@@ -1,16 +1,19 @@
 import Link from "next/link";
-import { Lightbulb, LogOut, MessagesSquare, RotateCcw } from "lucide-react";
+import { ArrowLeft, Eye, Lightbulb, LogOut, MessagesSquare, RotateCcw } from "lucide-react";
 import { MarcaCiudad, PieInstitucional } from "@/components/ui";
 import { cambiarUsuarioAccion } from "@/features/relevamiento/actions";
+import { salirDeLaVistaAccion } from "@/features/admin/actions";
 import { cuantasParaVolverAProbar } from "@/features/relevamiento/servicio";
 import { cuantasNovedades } from "@/features/seguimiento/servicio";
 import { conBase } from "@/lib/db";
-import { leerRelevador } from "@/lib/auth/relevador";
+import { leerRelevador, leerVista } from "@/lib/auth/relevador";
 import { iniciales, primerNombre } from "@/domain/nombres";
 
 /** Portal del relevador: barra blanca con la marca de la ciudad, sin nada de administración. */
 export default async function LayoutRelevamiento({ children }: { children: React.ReactNode }) {
-  const relevador = await leerRelevador();
+  // El equipo mirando como un relevador (D-025) ve lo mismo que esa persona, con un aviso arriba.
+  const vista = await leerVista();
+  const relevador = vista ?? (await leerRelevador());
   // Lo que el equipo corrigió y le toca volver a probar a este relevador (D-021): se ve desde cualquier página.
   // Y lo que el equipo respondió en sus expedientes y todavía no abrió (D-019).
   const { paraVolverAProbar, novedades } = relevador
@@ -60,20 +63,29 @@ export default async function LayoutRelevamiento({ children }: { children: React
                 <span className="block text-[11px] text-texto-secundario">Probando como</span>
                 <strong className="block text-institucional">{relevador.nombre}</strong>
               </p>
-              <form action={cambiarUsuarioAccion}>
+              <form action={vista ? salirDeLaVistaAccion : cambiarUsuarioAccion}>
                 <button
                   type="submit"
                   className="inline-flex h-11 items-center gap-2 rounded-[14px] border border-borde bg-superficie px-3.5 text-sm font-bold text-institucional transition-colors hover:bg-superficie-azul"
                 >
-                  <LogOut aria-hidden="true" className="size-4 text-primario" />
+                  {vista ? <ArrowLeft aria-hidden="true" className="size-4 text-primario" /> : <LogOut aria-hidden="true" className="size-4 text-primario" />}
                   <span className="max-[419px]:sr-only md:hidden">{primerNombre(relevador.nombre)} · </span>
-                  <span className="max-[419px]:sr-only">Cambiar usuario</span>
+                  <span className="max-[419px]:sr-only">{vista ? "Volver al panel" : "Cambiar usuario"}</span>
                 </button>
               </form>
             </div>
           ) : null}
         </div>
       </header>
+      {vista ? (
+        <div role="status" className="sticky top-[72px] z-30 border-b border-advertencia-borde bg-advertencia-fondo px-4 py-2.5 text-sm text-advertencia sm:px-6 lg:px-10">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Eye aria-hidden="true" className="size-4 shrink-0" />
+            <strong>Estás viendo el portal como {vista.nombre}.</strong>
+            <span>Es solo para mirar: no se registra nada ni cuenta en los informes.</span>
+          </p>
+        </div>
+      ) : null}
       <main id="contenido" className="flex-1">
         {children}
       </main>

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { CircleCheck, ClipboardCheck, MessageSquareText, UserRound } from "lucide-react";
 import { PantallaIngreso } from "@/components/ingreso";
 import { FormIngreso } from "@/features/relevamiento/components/form-ingreso";
-import { leerRelevador, relevadoresDelDispositivo } from "@/lib/auth/relevador";
+import { leerRelevador, leerVista, relevadoresDelDispositivo } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { relevadoresConocidos, relevadoresParaIngresar } from "@/features/relevamiento/servicio";
 import { TOTAL_MODULOS, TOTAL_PRUEBAS } from "@/domain/catalogo/catalogo";
@@ -11,7 +11,7 @@ export const metadata = { title: "Ingreso al relevamiento" };
 
 /** Ingreso del personal de la DIM: una tarjeta por persona, o «Soy nuevo/a» con nombre y apellido (D-024). */
 export default async function Ingreso() {
-  if (await leerRelevador()) redirect("/relevamiento");
+  if ((await leerVista()) || (await leerRelevador())) redirect("/relevamiento");
   const ids = await relevadoresDelDispositivo();
   const { relevadores, conocidos } = await conBase(async (q) => ({
     relevadores: await relevadoresParaIngresar(q),
