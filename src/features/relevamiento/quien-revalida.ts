@@ -7,11 +7,14 @@ export const PENDIENTE = (v = "v") => `(${v}.ejecucion_id is null and ${v}.cance
 /**
  * Quiénes probaron la incidencia `inc` (una expresión SQL): quien hizo la observación que la
  * originó, quienes hicieron las observaciones vinculadas y quienes ya la volvieron a probar.
+ * Devuelve perfiles principales: una persona con dos perfiles unificados es una sola (D-022).
  */
 export const PROBARON = (inc: string) => `(
-  select e.relevador_id from incidencias ii join ejecuciones e on e.id = ii.ejecucion_id where ii.id = ${inc}
-  union select e.relevador_id from revisiones_observacion ro join ejecuciones e on e.id = ro.ejecucion_id where ro.incidencia_id = ${inc}
-  union select e.relevador_id from revalidaciones vv join ejecuciones e on e.id = vv.ejecucion_id where vv.incidencia_id = ${inc}
+  select coalesce(rp.unificado_en, rp.id) from relevadores rp where rp.id in (
+    select e.relevador_id from incidencias ii join ejecuciones e on e.id = ii.ejecucion_id where ii.id = ${inc}
+    union select e.relevador_id from revisiones_observacion ro join ejecuciones e on e.id = ro.ejecucion_id where ro.incidencia_id = ${inc}
+    union select e.relevador_id from revalidaciones vv join ejecuciones e on e.id = vv.ejecucion_id where vv.incidencia_id = ${inc}
+  )
 )`;
 
 /**

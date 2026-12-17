@@ -67,3 +67,19 @@ export function unirNombres(nombres: readonly string[]): string {
   if (nombres.length <= 1) return nombres[0] ?? "";
   return `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
 }
+
+/**
+ * Dos nombres (ya pasados por `claveNombre`) que pueden ser de la misma persona escrita distinto:
+ * el mismo primer nombre y, además, el mismo último apellido o todas las palabras del más corto
+ * dentro del más largo («David Moro» y «David Sebastian Moro», «Milagros Díaz» y «Milagros Díaz
+ * López»). Iguales no cuentan: eso ya es el mismo nombre.
+ */
+export function nombresParecidos(claveA: string, claveB: string): boolean {
+  if (claveA === claveB) return false;
+  const a = claveA.split(" ").filter(Boolean);
+  const b = claveB.split(" ").filter(Boolean);
+  if (a.length < 2 || b.length < 2 || a[0] !== b[0]) return false;
+  if (a.at(-1) === b.at(-1)) return true;
+  const [corto, largo] = a.length <= b.length ? [a, b] : [b, a];
+  return corto.every((p) => largo.includes(p));
+}

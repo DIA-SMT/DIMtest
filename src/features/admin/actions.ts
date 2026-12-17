@@ -26,7 +26,7 @@ import {
   crearIncidencia,
 } from "@/features/incidencias/servicio";
 import { pedirSiCorresponde } from "@/features/agente/servicio";
-import { borrarRelevador } from "@/features/relevamiento/servicio";
+import { borrarRelevador, separarRelevador, unificarRelevadores } from "@/features/relevamiento/servicio";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -365,6 +365,37 @@ export async function actualizarUsuarioAccion(_previo: EstadoAccion, formData: F
 // ---------------------------------------------------------------------------
 
 /** Borra un relevador sin pruebas registradas (D-013). */
+/** D-022: el equipo indica que dos perfiles son la misma persona. Nunca lo decide el sistema solo. */
+export async function unificarRelevadorAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const u = await adminConPermiso("usuarios.gestionar");
+  if (!u) return { error: mensajeError("sin_permiso") };
+  const id = String(formData.get("id") ?? "");
+  const destino = String(formData.get("destino") ?? "");
+  if (!UUID.test(id)) return { error: "Relevador inválido." };
+  if (!UUID.test(destino)) return { error: "Elegí con qué perfil unificarlo." };
+  const r = await conBase(async (q) => {
+    const unificacion = await unificarRelevadores(q, id, destino, u.nombre);
+    if (unificacion.tipo === "unificado") await auditar(q, u, "relevador.unificar", { id, destino });
+    return unificacion;
+  });
+  if (r.tipo === "invalida") return { error: "No se pudo unificar: revisá que sean dos perfiles distintos y que ninguno esté ya unificado." };
+  revalidatePath("/admin", "layout");
+  revalidatePath("/relevamiento", "layout");
+  return { ok: true, mensaje: "Perfiles unificados." };
+}
+
+export async function separarRelevadorAccion(formData: FormData) {
+  const u = await adminConPermiso("usuarios.gestionar");
+  if (!u) return;
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) return;
+  await conBase(async (q) => {
+    if (await separarRelevador(q, id)) await auditar(q, u, "relevador.separar", { id });
+  });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/relevamiento", "layout");
+}
+
 export async function borrarRelevadorAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
   const u = await adminConPermiso("usuarios.gestionar");
   if (!u) return { error: mensajeError("sin_permiso") };

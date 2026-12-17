@@ -2,10 +2,11 @@
 // transacción): así se prueba contra PGlite sin Next (tests/integracion/).
 import type { Consulta } from "@/lib/db";
 import { estadoPrueba, type EstadoPrueba } from "@/domain/estado-prueba";
-import { claveNombre, normalizarNombre } from "@/domain/nombres";
+import { claveNombre, nombresParecidos, normalizarNombre } from "@/domain/nombres";
 import type { Prioridad } from "@/domain/prioridades";
 import { NOMBRE_RESULTADO, requiereExplicacion, type Resultado } from "@/domain/resultados";
 import { ErrorDominio } from "@/lib/errores";
+import { DE_LA_PERSONA, PRINCIPAL } from "./persona";
 import { ESPERA_A, PARA, PENDIENTE, PROBARON } from "./quien-revalida";
 
 // ---------------------------------------------------------------------------
@@ -21,7 +22,8 @@ export interface Candidato {
 
 export type Identificacion =
   | { tipo: "listo"; sesionId: string; relevadorId: string; nombre: string; nuevo: boolean }
-  | { tipo: "confirmar"; nombre: string; candidatos: Candidato[] };
+  /** `parecido`: nadie se llama exactamente así, pero hay nombres parecidos (D-022). */
+  | { tipo: "confirmar"; nombre: string; candidatos: Candidato[]; parecido: boolean };
 
 async function crearSesion(q: Consulta, relevadorId: string) {
   const [s] = await q<{ id: string }>("insert into sesiones_relevador (relevador_id) values ($1) returning id", [relevadorId]);
@@ -37,46 +39,76 @@ async function crearRelevador(q: Consulta, nombre: string) {
   return r.id;
 }
 
+/** Los perfiles principales de los ids recordados por este navegador (D-022). */
+async function principales(q: Consulta, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const filas = await q<{ id: string }>(`select distinct ${PRINCIPAL()} as id from relevadores r where r.id = any($1::uuid[])`, [ids]);
+  return filas.map((f) => f.id);
+}
+
 /**
- * Ingreso con nombre y apellido.
- *  - Nadie con ese nombre (ignorando mayúsculas, espacios y tildes): se crea el perfil.
- *  - Alguien con ese nombre que ya ingresó desde este navegador: es la misma persona.
- *  - Alguien con ese nombre desde otro lado: se pregunta («¿Sos vos?»). No se fusiona solo.
+ * Ingreso con nombre y apellido. Siempre se entra con el perfil principal de la persona (D-022).
+ *  - Alguien con ese nombre (ignorando mayúsculas, espacios y tildes) que ya ingresó desde este
+ *    navegador: es la misma persona.
+ *  - Alguien con ese nombre desde otro lado, o con un nombre parecido («David Moro» y «David
+ *    Sebastian Moro»): se pregunta («¿Sos vos?»). No se une solo.
+ *  - Nadie: se crea el perfil.
  */
 export async function identificar(q: Consulta, nombreEscrito: string, conocidos: string[]): Promise<Identificacion> {
   const nombre = normalizarNombre(nombreEscrito);
   const candidatos = await buscarCandidatos(q, nombre);
-  const conocido = candidatos.find((c) => conocidos.includes(c.id));
+  const propios = await principales(q, conocidos);
+  const conocido = candidatos.find((c) => propios.includes(c.id));
   if (conocido) {
     return { tipo: "listo", sesionId: await crearSesion(q, conocido.id), relevadorId: conocido.id, nombre: conocido.nombre, nuevo: false };
   }
-  if (candidatos.length === 0) {
-    const id = await crearRelevador(q, nombre);
-    return { tipo: "listo", sesionId: await crearSesion(q, id), relevadorId: id, nombre, nuevo: true };
-  }
-  return { tipo: "confirmar", nombre, candidatos };
+  if (candidatos.length) return { tipo: "confirmar", nombre, candidatos, parecido: false };
+  const parecidos = await buscarParecidos(q, nombre);
+  if (parecidos.length) return { tipo: "confirmar", nombre, candidatos: parecidos, parecido: true };
+  const id = await crearRelevador(q, nombre);
+  return { tipo: "listo", sesionId: await crearSesion(q, id), relevadorId: id, nombre, nuevo: true };
 }
 
+/** Cada perfil `r` con su persona `p` (perfil principal) y cuántas pruebas registró la persona. */
+const SELECT_CANDIDATO = `select p.id, p.nombre, p.ultimo_ingreso_at, r.nombre_clave as clave_perfil,
+        (select count(*)::int from ejecuciones e where ${DE_LA_PERSONA("e.relevador_id", "p.id")}) as ejecuciones
+   from relevadores r join relevadores p on p.id = ${PRINCIPAL()}`;
+
+type FilaCandidato = { id: string; nombre: string; ultimo_ingreso_at: Date; ejecuciones: number; clave_perfil: string };
+
+/** Una persona por fila, la que ingresó más recientemente primero. */
+function unaPorPersona(filas: FilaCandidato[]): Candidato[] {
+  const vistos = new Set<string>();
+  return filas
+    .filter((f) => !vistos.has(f.id) && vistos.add(f.id))
+    .sort((a, b) => +b.ultimo_ingreso_at - +a.ultimo_ingreso_at)
+    .slice(0, 5)
+    .map(aCandidato);
+}
+const aCandidato = (f: FilaCandidato): Candidato => ({ id: f.id, nombre: f.nombre, ultimoIngreso: f.ultimo_ingreso_at, ejecuciones: f.ejecuciones });
+
+/** Las personas (perfil principal) con un perfil que se llama exactamente así. */
 async function buscarCandidatos(q: Consulta, nombre: string): Promise<Candidato[]> {
-  const filas = await q<{ id: string; nombre: string; ultimo_ingreso_at: Date; ejecuciones: number }>(
-    `select r.id, r.nombre, r.ultimo_ingreso_at,
-            (select count(*)::int from ejecuciones e where e.relevador_id = r.id) as ejecuciones
-       from relevadores r where r.nombre_clave = $1
-      order by r.ultimo_ingreso_at desc limit 5`,
-    [claveNombre(nombre)],
-  );
-  return filas.map((f) => ({ id: f.id, nombre: f.nombre, ultimoIngreso: f.ultimo_ingreso_at, ejecuciones: f.ejecuciones }));
+  return unaPorPersona(await q<FilaCandidato>(`${SELECT_CANDIDATO} where r.nombre_clave = $1`, [claveNombre(nombre)]));
 }
 
-/** Respuesta al «¿Sos vos?»: una persona existente con ese mismo nombre, o «soy otra persona». */
+/** Las personas con un perfil de nombre parecido (D-022): mismo primer nombre, ver `nombresParecidos`. */
+async function buscarParecidos(q: Consulta, nombre: string): Promise<Candidato[]> {
+  const clave = claveNombre(nombre);
+  const filas = await q<FilaCandidato>(`${SELECT_CANDIDATO} where split_part(r.nombre_clave, ' ', 1) = $1`, [clave.split(" ")[0]]);
+  return unaPorPersona(filas.filter((f) => nombresParecidos(clave, f.clave_perfil)));
+}
+
+/** Respuesta al «¿Sos vos?»: una persona con ese nombre o uno parecido, o «soy otra persona». */
 export async function confirmarIdentidad(q: Consulta, nombreEscrito: string, eleccion: string): Promise<Identificacion> {
   const nombre = normalizarNombre(nombreEscrito);
   if (eleccion === "nuevo") {
     const id = await crearRelevador(q, nombre);
     return { tipo: "listo", sesionId: await crearSesion(q, id), relevadorId: id, nombre, nuevo: true };
   }
-  // Solo se puede elegir a alguien con el mismo nombre que se escribió.
-  const candidato = (await buscarCandidatos(q, nombre)).find((c) => c.id === eleccion);
+  // Solo se puede elegir a alguien con el mismo nombre que se escribió, o uno parecido.
+  const exactos = await buscarCandidatos(q, nombre);
+  const candidato = (exactos.length ? exactos : await buscarParecidos(q, nombre)).find((c) => c.id === eleccion);
   if (!candidato) return identificar(q, nombre, []);
   return { tipo: "listo", sesionId: await crearSesion(q, candidato.id), relevadorId: candidato.id, nombre: candidato.nombre, nuevo: false };
 }
@@ -89,18 +121,65 @@ export interface Conocido {
 /** Quienes ya ingresaron desde este navegador (ids de la cookie del dispositivo), el más reciente primero. */
 export async function relevadoresConocidos(q: Consulta, ids: string[]): Promise<Conocido[]> {
   if (ids.length === 0) return [];
-  return q<Conocido>("select id, nombre from relevadores where id = any($1::uuid[]) order by ultimo_ingreso_at desc", [ids]);
+  // Un perfil unificado se muestra con el nombre de su perfil principal, una sola vez (D-022).
+  return q<Conocido>(
+    `select p.id, p.nombre from relevadores p
+      where p.id in (select ${PRINCIPAL()} from relevadores r where r.id = any($1::uuid[]))
+      order by p.ultimo_ingreso_at desc`,
+    [ids],
+  );
 }
 
 /**
- * Segundo ingreso: la persona elige su nombre de la lista de este navegador. Solo vale un id
- * que esté en la cookie del dispositivo: la lista no permite tomar el perfil de otra persona.
+ * Segundo ingreso: la persona elige su nombre de la lista de este navegador. Solo vale una persona
+ * que haya ingresado desde este navegador: la lista no permite tomar el perfil de otra persona.
  */
 export async function ingresarConocido(q: Consulta, id: string, conocidos: string[]): Promise<Identificacion | null> {
-  if (!conocidos.includes(id)) return null;
+  if (!(await principales(q, conocidos)).includes(id)) return null;
   const [r] = await relevadoresConocidos(q, [id]);
   if (!r) return null;
   return { tipo: "listo", sesionId: await crearSesion(q, r.id), relevadorId: r.id, nombre: r.nombre, nuevo: false };
+}
+
+export type Unificacion = { tipo: "unificado" } | { tipo: "invalida" };
+
+/**
+ * El equipo indica que `id` es la misma persona que `destinoId` (D-022): `id` queda unificado en
+ * el perfil principal de `destinoId`, junto con los que ya estaban unificados en `id`. No se
+ * reescribe nada de lo registrado: ejecuciones, mensajes y sugerencias quedan con su perfil y su
+ * nombre de entonces; las consultas reconocen a la persona por cualquiera de sus perfiles.
+ */
+export async function unificarRelevadores(q: Consulta, id: string, destinoId: string, actorNombre: string): Promise<Unificacion> {
+  const filas = await q<{ id: string; principal: string }>(
+    `select r.id, ${PRINCIPAL()} as principal from relevadores r where r.id = any($1::uuid[]) for update`,
+    [[id, destinoId]],
+  );
+  const origen = filas.find((f) => f.id === id);
+  const destino = filas.find((f) => f.id === destinoId);
+  if (!origen || !destino || origen.principal !== origen.id) return { tipo: "invalida" };
+  const principal = destino.principal;
+  if (principal === id) return { tipo: "invalida" };
+  await q(
+    `update relevadores set unificado_en = $2, unificado_at = now(), unificado_por = $3
+      where id = $1 or unificado_en = $1`,
+    [id, principal, actorNombre],
+  );
+  // Lo que es de la persona y no es historial pasa al perfil principal: lo que ya vio en
+  // Seguimiento y una prueba que tenga reservada.
+  await q(
+    `insert into seguimiento_vistos (relevador_id, expediente, visto_at)
+     select $2, expediente, visto_at from seguimiento_vistos where relevador_id = $1
+     on conflict (relevador_id, expediente) do update set visto_at = greatest(seguimiento_vistos.visto_at, excluded.visto_at)`,
+    [id, principal],
+  );
+  await q("update reservas set relevador_id = $2 where relevador_id = $1", [id, principal]);
+  return { tipo: "unificado" };
+}
+
+/** Deshace una unificación: el perfil vuelve a ser una persona aparte (D-022). */
+export async function separarRelevador(q: Consulta, id: string): Promise<boolean> {
+  const r = await q("update relevadores set unificado_en = null, unificado_at = null, unificado_por = null where id = $1 and unificado_en is not null returning id", [id]);
+  return r.length > 0;
 }
 
 export type BorradoRelevador =

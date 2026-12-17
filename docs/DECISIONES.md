@@ -4,6 +4,25 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-022 · Relevadores repetidos: «¿Sos vos?» ante un nombre parecido y unificación desde el panel
+
+**Fecha:** 2026-12-17 · **Pidió:** DIA · **Amplía:** D-002 y D-012
+
+**Contexto.** El nombre se recuerda por navegador. Cuando alguien entra desde otro navegador o borró las cookies, lo vuelve a escribir. Si lo escribe igual, el sistema pregunta «¿Sos vos?». Si lo escribe distinto (con o sin segundo nombre), se creaba otro perfil sin preguntar. En producción había dos casos: David Moro y David Sebastian Moro, y Gabriel Trevisan y Gabriel Alejandro Trevisan.
+
+**Decisión.**
+- **Al ingresar:** si nadie se llama exactamente así, pero hay un nombre parecido, también se pregunta «¿Sos vos?». Parecido es el mismo primer nombre y, además, el mismo último apellido o todas las palabras del nombre más corto dentro del más largo (`nombresParecidos`). La persona elige su nombre o ingresa como alguien nuevo.
+- **En el panel (Relevadores):** el equipo puede indicar «Es la misma persona que…». El perfil elegido sigue siendo el principal, y su nombre es el que se ve.
+  - El otro queda unificado: no se reescribe nada de lo que registró, porque ejecuciones y mensajes son solo inserción y conservan el nombre de entonces.
+  - Las consultas reconocen a la persona por cualquiera de sus perfiles: «los míos» en Seguimiento, sus sugerencias, lo que le toca volver a probar (D-021) y los filtros del panel.
+  - Quien ingresa con el perfil unificado entra como la persona principal.
+  - Se puede **separar** después. Unificar y separar quedan en la auditoría.
+- Sigue valiendo que el sistema **nunca une perfiles solo**: lo decide una persona del equipo con el permiso de gestionar usuarios.
+
+**Consecuencias.** La regla vive en `src/features/relevamiento/persona.ts` (`DE_LA_PERSONA`, `PRINCIPAL`). Una consulta nueva que compare `relevador_id` con el relevador de la sesión tiene que usarla.
+
+---
+
 ## D-021 · Vuelve a probar una corrección quien la probó antes
 
 **Fecha:** 2026-12-17 · **Pidió:** DIA

@@ -22,8 +22,10 @@ export const leerRelevador = cache(async (): Promise<Relevador | null> => {
   if (!datos?.sub || !/^[0-9a-f-]{36}$/.test(datos.sub)) return null;
   const filas = await conBase((q) =>
     q<{ sesion_id: string; relevador_id: string; nombre: string }>(
+      // Una sesión de un perfil que el equipo unificó sigue con el perfil principal (D-022).
       `select s.id as sesion_id, r.id as relevador_id, r.nombre
-         from sesiones_relevador s join relevadores r on r.id = s.relevador_id
+         from sesiones_relevador s join relevadores r0 on r0.id = s.relevador_id
+         join relevadores r on r.id = coalesce(r0.unificado_en, r0.id)
         where s.id = $1 and s.cerrada_at is null`,
       [datos.sub],
     ),

@@ -70,8 +70,17 @@ function Pasos({ reiniciar }: { reiniciar: () => void }) {
         <div className="space-y-1">
           <h2 className="text-lg font-bold">¿Sos vos?</h2>
           <p className="text-sm text-texto-secundario">
-            Ya ingresó alguien como <strong className="text-texto">{confirmacion.nombre}</strong> desde otro dispositivo. Elegí
-            si sos esa persona o si es otra con el mismo nombre.
+            {confirmacion.parecido ? (
+              <>
+                Ya ingresó alguien con un nombre parecido a <strong className="text-texto">{confirmacion.nombre}</strong>. Si sos vos, elegí tu
+                nombre para seguir con tus pruebas; si no, ingresá como una persona nueva.
+              </>
+            ) : (
+              <>
+                Ya ingresó alguien como <strong className="text-texto">{confirmacion.nombre}</strong> desde otro dispositivo. Elegí si sos esa
+                persona o si es otra con el mismo nombre.
+              </>
+            )}
           </p>
         </div>
         {estadoConfirmar.error ? <Aviso tipo="error">{estadoConfirmar.error}</Aviso> : null}
@@ -101,7 +110,9 @@ function Pasos({ reiniciar }: { reiniciar: () => void }) {
             className="flex w-full items-center gap-3 rounded-tarjeta border border-dashed border-borde-control bg-superficie px-4 py-3 text-left transition-colors hover:border-primario hover:bg-superficie-azul focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
           >
             <UserRoundPlus aria-hidden="true" className="size-5 shrink-0 text-texto-secundario" />
-            <span className="block font-semibold">No, soy otra persona con el mismo nombre</span>
+            <span className="block font-semibold">
+              {confirmacion.parecido ? `No, soy otra persona: ingresar como ${confirmacion.nombre}` : "No, soy otra persona con el mismo nombre"}
+            </span>
           </BotonEnviar>
         </form>
         <button type="button" onClick={reiniciar} className={CLASE_BOTON_FANTASMA}>
