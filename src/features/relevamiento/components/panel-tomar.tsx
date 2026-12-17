@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { BotonEnviar, CLASE_BOTON_PRIMARIO, CLASE_BOTON_SECUNDARIO } from "@/components/formulario";
 import { Aviso } from "@/components/ui";
+import { unirNombres } from "@/domain/nombres";
 import { NOMBRE_RESULTADO, type Resultado } from "@/domain/resultados";
 import { tomarPruebaAccion, type EstadoTomar } from "../actions";
 
@@ -29,6 +30,14 @@ export function PanelTomar({
     return (
       <Aviso tipo="advertencia" titulo={`${estado.ocupada.por} acaba de empezar esta prueba`}>
         Empezó a las {estado.ocupada.desde}. Si no termina, se libera a las {estado.ocupada.vence}. Elegí otra prueba pendiente.
+      </Aviso>
+    );
+  }
+
+  if (estado.esperando) {
+    return (
+      <Aviso tipo="info" titulo={estado.esperando.length ? `La vuelve a probar ${unirNombres(estado.esperando)}` : "Esta prueba la vuelve a probar quien la probó antes"}>
+        El equipo corrigió un problema de esta prueba y le toca confirmarlo a quien la probó. Elegí otra prueba pendiente.
       </Aviso>
     );
   }

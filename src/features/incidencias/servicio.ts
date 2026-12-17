@@ -168,6 +168,26 @@ export async function cambiarEstado(q: Consulta, actor: Actor, id: string, c: Ca
   }
 }
 
+/**
+ * Abre a todos los relevadores un pedido de revalidación que le tocaba a quien la probó antes
+ * (D-021), por ejemplo porque esa persona ya no participa. Devuelve false si ya no estaba pendiente.
+ */
+export async function abrirRevalidacion(q: Consulta, actor: Actor, revalidacionId: string) {
+  const [v] = await q<{ incidencia_id: string; prueba_codigo: string }>(
+    `update revalidaciones set abierta_at = now(), abierta_por = $2
+      where id = $1 and ejecucion_id is null and cancelada_at is null and abierta_at is null
+      returning incidencia_id, prueba_codigo`,
+    [revalidacionId, actor.nombre],
+  );
+  if (!v) return false;
+  await q("update incidencias set actualizada_at = now() where id = $1", [v.incidencia_id]);
+  await evento(q, v.incidencia_id, actor, "revalidacion", {
+    nuevo: "abierta",
+    comentario: `La nueva validación de ${v.prueba_codigo} quedó abierta a todos los relevadores.`,
+  });
+  return true;
+}
+
 export async function cambiarPrioridad(q: Consulta, actor: Actor, id: string, prioridad: Prioridad, comentario = "") {
   const i = await bloquear(q, id);
   if (i.prioridad === prioridad) return false;

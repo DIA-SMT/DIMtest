@@ -17,6 +17,7 @@ import { fechaHora, hora } from "@/lib/fechas";
 import { numeroIncidencia, tamanoArchivo } from "@/lib/formato";
 import { NOMBRE_PERFIL, type Perfil } from "@/domain/catalogo/catalogo";
 import { solucionParaRelevador } from "@/domain/revalidaciones";
+import { unirNombres } from "@/domain/nombres";
 
 export async function generateMetadata({ params }: { params: Promise<{ codigo: string }> }) {
   return { title: (await params).codigo };
@@ -36,14 +37,14 @@ export default async function PaginaPrueba({
   const moduloCodigo = codigo.split("-")[0];
 
   const datos = await conBase(async (q) => {
-    const filas = await estadoDePruebas(q, moduloCodigo);
+    const filas = await estadoDePruebas(q, moduloCodigo, relevador.relevadorId);
     const fila = filas.find((f) => f.codigo === codigo);
     if (!fila) return null;
     return {
       fila,
       modulo: (await listarModulos(q)).find((m) => m.codigo === moduloCodigo)!,
       historial: await historialDePrueba(q, codigo),
-      revalidaciones: await revalidacionesPendientes(q, codigo),
+      revalidaciones: await revalidacionesPendientes(q, codigo, relevador.relevadorId),
       miReserva: await reservaPropia(q, codigo, relevador.relevadorId),
     };
   });
@@ -113,6 +114,13 @@ export default async function PaginaPrueba({
               Empezó a las {hora(deOtro.desde)}. Si no termina, se libera a las {hora(deOtro.vence)}.
             </p>
             <p className="mt-1">Para no repetir trabajo, elegí otra prueba pendiente.</p>
+          </Aviso>
+        ) : fila.esperaA.length ? (
+          <Aviso tipo="info" titulo={`La vuelve a probar ${unirNombres(fila.esperaA)}`}>
+            <p>
+              El equipo corrigió un problema de esta prueba. Como {fila.esperaA.length === 1 ? "fue quien la probó" : "fueron quienes la probaron"}, le
+              {fila.esperaA.length === 1 ? "" : "s"} toca confirmar si ahora funciona. Elegí otra prueba pendiente.
+            </p>
           </Aviso>
         ) : probando ? (
           <FormEjecucion codigo={fila.codigo} venceInicial={hora(miReserva!)} esRevalidacion={revalidaciones.length > 0} />

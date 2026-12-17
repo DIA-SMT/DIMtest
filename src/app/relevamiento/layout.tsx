@@ -11,10 +11,10 @@ import { iniciales, primerNombre } from "@/domain/nombres";
 /** Portal del relevador: barra blanca con la marca de la ciudad, sin nada de administración. */
 export default async function LayoutRelevamiento({ children }: { children: React.ReactNode }) {
   const relevador = await leerRelevador();
-  // Lo que el equipo corrigió y espera que la DIM vuelva a probar: se ve desde cualquier página.
+  // Lo que el equipo corrigió y le toca volver a probar a este relevador (D-021): se ve desde cualquier página.
   // Y lo que el equipo respondió en sus expedientes y todavía no abrió (D-019).
   const { paraVolverAProbar, novedades } = relevador
-    ? await conBase(async (q) => ({ paraVolverAProbar: await cuantasParaVolverAProbar(q), novedades: await cuantasNovedades(q, relevador.relevadorId) }))
+    ? await conBase(async (q) => ({ paraVolverAProbar: await cuantasParaVolverAProbar(q, relevador.relevadorId), novedades: await cuantasNovedades(q, relevador.relevadorId) }))
     : { paraVolverAProbar: 0, novedades: 0 };
   return (
     <div className="flex min-h-dvh flex-col bg-fondo">

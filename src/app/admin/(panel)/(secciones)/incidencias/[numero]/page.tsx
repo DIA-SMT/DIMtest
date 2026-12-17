@@ -4,10 +4,12 @@ import { ArrowLeft, Bot, CircleDot, FileText, Image as ImagenIcono, RotateCcw } 
 import { Aviso, EncabezadoPagina, InsigniaEstadoIncidencia, InsigniaPrioridad, InsigniaResultado, Tarjeta } from "@/components/ui";
 import { incidenciaElegible, NOMBRE_RESULTADO_AGENTE } from "@/domain/agente";
 import { esEstadoIncidencia, NOMBRE_ESTADO } from "@/domain/incidencias";
+import { unirNombres } from "@/domain/nombres";
 import { puede } from "@/domain/permisos";
 import { esResultado, NOMBRE_RESULTADO } from "@/domain/resultados";
 import { CambioEstado, CambioPrioridad, CambioResponsable, NuevoComentario } from "@/features/admin/components/gestion-incidencia";
 import { eventosIncidencia, evidenciasIncidencia, incidenciaPorNumero, opcionesResponsables, revalidacionesDePrueba, type EventoIncidencia } from "@/features/admin/consultas";
+import { abrirRevalidacionAccion } from "@/features/admin/actions";
 import { PedirAgente } from "@/features/agente/components/formularios";
 import { ListaTrabajos } from "@/features/agente/components/lista-trabajos";
 import { leerConfig, listarTrabajos } from "@/features/agente/servicio";
@@ -53,7 +55,9 @@ function describirEvento(e: EventoIncidencia): string {
     case "revalidacion":
       return e.valor_nuevo === "pedida"
         ? "Pidió una nueva validación a la DIM"
-        : `Revalidó la prueba: ${e.valor_nuevo && esResultado(e.valor_nuevo) ? NOMBRE_RESULTADO[e.valor_nuevo] : e.valor_nuevo}`;
+        : e.valor_nuevo === "abierta"
+          ? "Abrió la nueva validación a todos los relevadores"
+          : `Revalidó la prueba: ${e.valor_nuevo && esResultado(e.valor_nuevo) ? NOMBRE_RESULTADO[e.valor_nuevo] : e.valor_nuevo}`;
     case "agente":
       return AGENTE_DICE[e.valor_nuevo ?? ""] ?? "Agente";
     default:
@@ -85,6 +89,7 @@ export default async function DetalleIncidencia({ params, searchParams }: { para
   if (!d) notFound();
   const { i, eventos, evidencias, responsables, revalidaciones, ultima, trabajos, agenteActivo, expediente } = d;
   const puedeGestionar = puede(admin.rol, "incidencias.gestionar");
+  const puedeAbrir = puede(admin.rol, "revalidacion.pedir");
   const trabajoVivo = trabajos.some((t) => t.estado === "pendiente" || t.estado === "en_curso");
 
   return (
@@ -270,15 +275,43 @@ export default async function DetalleIncidencia({ params, searchParams }: { para
             <Tarjeta className="p-5">
               <h2 className="text-base font-bold">Revalidaciones</h2>
               <ul className="mt-3 space-y-2 text-sm">
-                {revalidaciones.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center gap-2">
-                    {r.resultado ? <InsigniaResultado resultado={r.resultado} /> : <span className="text-texto-secundario">{r.cancelada_at ? "Cancelada" : "Pendiente"}</span>}
-                    <span className="text-texto-secundario">
-                      pedida {fechaHora(r.solicitada_at)}
-                      {r.relevador ? ` · ${r.relevador}` : ""}
-                    </span>
-                  </li>
-                ))}
+                {revalidaciones.map((r) => {
+                  const pendiente = !r.resultado && !r.cancelada_at;
+                  const deQuienProbo = pendiente && !r.abierta_at && r.para.length > 0;
+                  return (
+                    <li key={r.id} className="space-y-1.5">
+                      <p className="flex flex-wrap items-center gap-2">
+                        {r.resultado ? <InsigniaResultado resultado={r.resultado} /> : <span className="text-texto-secundario">{r.cancelada_at ? "Cancelada" : "Pendiente"}</span>}
+                        <span className="text-texto-secundario">
+                          pedida {fechaHora(r.solicitada_at)}
+                          {r.relevador ? ` · ${r.relevador}` : ""}
+                        </span>
+                      </p>
+                      {pendiente ? (
+                        <p className="text-texto-secundario">
+                          {deQuienProbo ? (
+                            <>
+                              La vuelve a probar <strong className="text-texto">{unirNombres(r.para)}</strong>, que la probó antes.
+                            </>
+                          ) : r.abierta_at ? (
+                            `Abierta a todos los relevadores${r.abierta_por ? ` por ${r.abierta_por}` : ""}.`
+                          ) : (
+                            "La puede volver a probar cualquier relevador."
+                          )}
+                        </p>
+                      ) : null}
+                      {deQuienProbo && puedeAbrir ? (
+                        <form action={abrirRevalidacionAccion}>
+                          <input type="hidden" name="revalidacion" value={r.id} />
+                          <input type="hidden" name="numero" value={i.numero} />
+                          <button type="submit" className="text-sm font-semibold text-primario-oscuro underline underline-offset-2 hover:text-primario">
+                            Abrir a todos los relevadores
+                          </button>
+                        </form>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             </Tarjeta>
           ) : null}

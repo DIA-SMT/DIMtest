@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, FileText, Image as ImagenIcono, Plus, RotateCcw } from "lucide-react";
 import { CLASE_BOTON_COMPACTO } from "@/components/formulario";
 import { EncabezadoPagina, InsigniaEstadoIncidencia, InsigniaEstadoPrueba, InsigniaPerfil, InsigniaPrioridad, InsigniaResultado, Tarjeta } from "@/components/ui";
+import { unirNombres } from "@/domain/nombres";
 import { listarIncidencias, pruebaAdmin, revalidacionesDePrueba } from "@/features/admin/consultas";
 import { estadoDePruebas, historialDePrueba } from "@/features/relevamiento/servicio";
 import { exigirAdmin } from "@/lib/auth/admin";
@@ -178,7 +179,7 @@ export default async function DetallePruebaAdmin({ params }: { params: Promise<{
                       ) : r.cancelada_at ? (
                         "Cancelada"
                       ) : (
-                        "Pendiente: espera que la DIM vuelva a probar"
+                        `Pendiente: ${r.para.length && !r.abierta_at ? `la vuelve a probar ${unirNombres(r.para)}` : "la puede volver a probar cualquier relevador"}`
                       )}
                     </p>
                   </li>

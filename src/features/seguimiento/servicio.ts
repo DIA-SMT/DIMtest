@@ -29,6 +29,7 @@ import type { EstadoIncidencia } from "@/domain/incidencias";
 import type { EstadoSugerencia } from "@/domain/sugerencias";
 import { ErrorDominio } from "@/lib/errores";
 import type { Actor } from "@/features/incidencias/servicio";
+import { PARA, PENDIENTE } from "@/features/relevamiento/quien-revalida";
 
 export interface ResumenExpediente {
   /** OBS-0012 */
@@ -304,9 +305,10 @@ export async function verExpediente(q: Consulta, clave: Clave, relevadorId: stri
         resumen.id,
       )),
     );
+    // Solo si le toca a este relevador volver a probarla (D-021).
     const [p] = await q<{ pendiente: boolean }>(
-      "select exists (select 1 from revalidaciones where incidencia_id = $1 and ejecucion_id is null and cancelada_at is null) as pendiente",
-      [resumen.id],
+      `select exists (select 1 from revalidaciones v where v.incidencia_id = $1 and ${PENDIENTE()} and ($2::uuid is null or ${PARA("$2")})) as pendiente`,
+      [resumen.id, relevadorId],
     );
     revalidacionPendiente = !!p?.pendiente;
   } else {

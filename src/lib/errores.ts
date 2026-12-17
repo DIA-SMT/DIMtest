@@ -6,6 +6,7 @@ const ERRORES: Record<string, string> = {
   credenciales: "El correo o la contraseña no son correctos.",
   usuario_inactivo: "Esa cuenta está desactivada. Pedile a un administrador que la habilite.",
   reservada_por_otro: "Otra persona está probando esta función ahora. Elegí otra prueba pendiente.",
+  revalidacion_de_otro: "Esta prueba la tiene que volver a probar quien la probó antes. Elegí otra prueba pendiente.",
   reserva_vencida: "Pasó mucho tiempo y la prueba quedó libre. Volvé a tomarla para guardar.",
   sin_reserva: "Primero tocá «Empezar a probar».",
   prueba_inexistente: "Esa prueba no existe en el catálogo.",

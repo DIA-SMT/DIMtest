@@ -18,7 +18,7 @@ export default async function InicioRelevamiento() {
   const relevador = await exigirRelevador();
   const { modulos, filas, revalidar, expedientes } = await conBase(async (q) => ({
     modulos: await listarModulos(q),
-    filas: await estadoDePruebas(q),
+    filas: await estadoDePruebas(q, undefined, relevador.relevadorId),
     revalidar: await paraVolverAProbar(q, relevador.relevadorId),
     expedientes: (await listarExpedientes(q, { relevadorId: relevador.relevadorId })).filter((e) => e.mio),
   }));
@@ -36,7 +36,6 @@ export default async function InicioRelevamiento() {
     { funciona: 0, no_funciona: 0, parcial: 0, no_probado: 0 } as Record<Resultado, number>,
   );
   const empezadas = filas.filter((f) => f.reserva?.relevadorId === relevador.relevadorId);
-  const mias = revalidar.filter((r) => r.mia);
   const pendientes = filas.filter((f) => f.estado === "sin_realizar").length;
 
   return (
@@ -69,6 +68,8 @@ export default async function InicioRelevamiento() {
       </Portada>
 
       <div className={`${CONTENEDOR_ANGOSTO} space-y-9 pb-10`}>
+        {revalidar.length > 0 ? <ListaParaVolverAProbar pruebas={revalidar} nombre={primerNombre(relevador.nombre)} /> : null}
+
         <section className="relative z-[4] mt-2 space-y-4">
           <div className="rounded-tarjeta border border-borde bg-superficie p-4 shadow-elevada sm:p-5">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -85,23 +86,6 @@ export default async function InicioRelevamiento() {
           </div>
         </section>
 
-        {mias.length > 0 ? (
-          <Aviso tipo="exito" titulo={`${primerNombre(relevador.nombre)}, se corrigió lo que reportaste`}>
-            <p>
-              {mias.length === 1 ? "Ya está corregida " : "Ya están corregidas "}
-              {mias.map((r, k) => (
-                <span key={r.codigo}>
-                  {k > 0 ? (k === mias.length - 1 ? " y " : ", ") : null}
-                  <Link href={`/relevamiento/prueba/${r.codigo}`} className="font-semibold text-primario-oscuro underline underline-offset-2">
-                    {r.codigo}
-                  </Link>
-                </span>
-              ))}{" "}
-              en el sistema de prueba. Volvé a probar{mias.length === 1 ? "la" : "las"} y contanos si ahora funciona{mias.length === 1 ? "" : "n"}: tu respuesta es la que confirma la corrección.
-            </p>
-          </Aviso>
-        ) : null}
-
         {empezadas.length > 0 ? (
           <Aviso tipo="advertencia" titulo="Tenés pruebas empezadas">
             <ul className="mt-1 space-y-1">
@@ -116,8 +100,6 @@ export default async function InicioRelevamiento() {
             </ul>
           </Aviso>
         ) : null}
-
-        {revalidar.length > 0 ? <ListaParaVolverAProbar pruebas={revalidar} /> : null}
 
         <section aria-labelledby="titulo-modulos" className="space-y-3">
           <TituloSeccion id="titulo-modulos" className="scroll-mt-24">Módulos ({modulos.length})</TituloSeccion>

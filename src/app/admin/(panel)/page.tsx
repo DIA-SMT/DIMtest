@@ -50,7 +50,11 @@ function textoActividad(a: Awaited<ReturnType<typeof actividadReciente>>[number]
     case "evidencia":
       return `adjuntó evidencias a ${inc}`;
     case "revalidacion":
-      return a.valor === "pedida" ? `pidió revalidar ${a.codigo} (${inc})` : `revalidó ${a.codigo} para ${inc}`;
+      return a.valor === "pedida"
+        ? `pidió revalidar ${a.codigo} (${inc})`
+        : a.valor === "abierta"
+          ? `abrió a todos la revalidación de ${a.codigo} (${inc})`
+          : `revalidó ${a.codigo} para ${inc}`;
     default:
       return `actualizó ${inc}`;
   }

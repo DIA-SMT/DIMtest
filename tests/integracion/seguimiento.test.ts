@@ -1,7 +1,7 @@
 // Seguimiento con la DIM (D-019): cada observación amarilla o roja y cada sugerencia es un
 // expediente; el equipo responde, el relevador ve las novedades y puede contestar.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cambiarEstado, comentar, crearIncidencia } from "@/features/incidencias/servicio";
+import { abrirRevalidacion, cambiarEstado, comentar, crearIncidencia } from "@/features/incidencias/servicio";
 import { borrarRelevador, guardarEjecucion, identificar } from "@/features/relevamiento/servicio";
 import {
   cuantasNovedades,
@@ -148,7 +148,13 @@ describe("seguimiento de observaciones", () => {
   it("si la revalidación funciona, queda corregida para que el equipo la cierre", async () => {
     for (const hacia of ["en_correccion"] as const) await base.tx((q) => cambiarEstado(q, equipo, inc.id, { hacia }));
     await base.tx((q) => cambiarEstado(q, equipo, inc.id, { hacia: "corregida", solucion: "Ahora trae el domicilio." }));
+    // Le toca a Romina, que la probó (D-021); si el equipo la abre a todos, la puede probar otra persona.
     const sofia = await relevador("Sofía Gómez");
+    expect((await base.tx((q) => verExpediente(q, clave(`INC-${inc.numero}`), sofia.relevadorId)))!.revalidacionPendiente).toBe(false);
+    await expect(probar(sofia, "PAD-01", "funciona")).rejects.toThrow("revalidacion_de_otro");
+    const [pedido] = await base.tx((q) => q<{ id: string }>("select id from revalidaciones where incidencia_id = $1 and ejecucion_id is null", [inc.id]));
+    expect(await base.tx((q) => abrirRevalidacion(q, equipo, pedido!.id))).toBe(true);
+    expect((await base.tx((q) => verExpediente(q, clave(`INC-${inc.numero}`), sofia.relevadorId)))!.revalidacionPendiente).toBe(true);
     await probar(sofia, "PAD-01", "funciona");
     // Quien la volvió a probar también la sigue.
     expect((await base.tx((q) => listarExpedientes(q, { relevadorId: sofia.relevadorId, clave: clave(`INC-${inc.numero}`) })))[0]!.mio).toBe(true);

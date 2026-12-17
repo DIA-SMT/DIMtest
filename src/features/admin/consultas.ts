@@ -4,6 +4,7 @@ import { ESTADOS_ABIERTOS, ESTADOS_ACTIVOS, type EstadoIncidencia } from "@/doma
 import type { Prioridad } from "@/domain/prioridades";
 import type { Resultado } from "@/domain/resultados";
 import type { Rol } from "@/domain/permisos";
+import { PROBARON } from "@/features/relevamiento/quien-revalida";
 
 const activos = [...ESTADOS_ACTIVOS];
 const abiertos = [...ESTADOS_ABIERTOS];
@@ -325,12 +326,18 @@ export interface RevalidacionAdmin {
   cancelada_at: Date | null;
   resultado: Resultado | null;
   relevador: string | null;
+  /** El equipo la abrió a todos los relevadores (D-021). */
+  abierta_at: Date | null;
+  abierta_por: string | null;
+  /** A quiénes les toca volver a probarla: los que la probaron antes. Vacío: a cualquiera. */
+  para: string[];
 }
 
 export async function revalidacionesDePrueba(q: Consulta, codigo: string): Promise<RevalidacionAdmin[]> {
   return q<RevalidacionAdmin>(
     `select v.id, i.numero as incidencia_numero, v.solicitada_at, v.solicitada_por, v.resuelta_at, v.cancelada_at,
-            e.resultado, e.relevador_nombre as relevador
+            e.resultado, e.relevador_nombre as relevador, v.abierta_at, v.abierta_por,
+            array(select distinct rl.nombre from relevadores rl where rl.id in ${PROBARON("v.incidencia_id")} order by 1) as para
        from revalidaciones v join incidencias i on i.id = v.incidencia_id left join ejecuciones e on e.id = v.ejecucion_id
       where v.prueba_codigo = $1 order by v.solicitada_at desc`,
     [codigo],

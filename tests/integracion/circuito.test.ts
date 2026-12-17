@@ -237,16 +237,18 @@ describe("circuito de relevamiento y corrección", () => {
   });
 
   it("la revalidación no pide confirmación, se registra aparte y permite cerrar", async () => {
-    const t = await base.tx((q) => tomarPrueba(q, "ACC-01", agustin, MIN));
+    // Le toca a Luis, que la reportó (D-021): Agustín no la puede tomar.
+    expect(await base.tx((q) => tomarPrueba(q, "ACC-01", agustin, MIN))).toEqual({ tipo: "esperando", para: ["Luis Pérez"] });
+    const t = await base.tx((q) => tomarPrueba(q, "ACC-01", luis, MIN));
     expect(t.tipo).toBe("tomada");
     const g = await base.tx((q) =>
-      guardarEjecucion(q, agustin, { codigo: "ACC-01", resultado: "funciona", observaciones: "", casoUsado: "CUIT 20-12345678-9", prioridadSugerida: null, evidencias: [] }),
+      guardarEjecucion(q, luis, { codigo: "ACC-01", resultado: "funciona", observaciones: "", casoUsado: "CUIT 20-12345678-9", prioridadSugerida: null, evidencias: [] }),
     );
     expect(g.esRevalidacion).toBe(true);
 
     const historial = await base.tx((q) => historialDePrueba(q, "ACC-01"));
     expect(historial.map((h) => [h.relevador, h.resultado, h.esRevalidacion])).toEqual([
-      ["Agustín Gómez", "funciona", true],
+      ["Luis Pérez", "funciona", true],
       ["Luis Pérez", "no_funciona", false],
     ]);
     const fila = (await base.tx((q) => estadoDePruebas(q, "ACC"))).find((f) => f.codigo === "ACC-01")!;
