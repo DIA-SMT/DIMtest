@@ -5,7 +5,7 @@ import { unirNombres } from "@/domain/nombres";
 import { Aviso, BarraResultados, EstadoVacio, InsigniaEstadoPrueba, InsigniaPerfil, InsigniaResultado, LeyendaResultados } from "@/components/ui";
 import { CLASE_BOTON_PRIMARIO } from "@/components/formulario";
 import { estadoDePruebas, listarModulos, resumirPorModulo, type FilaPrueba } from "@/features/relevamiento/servicio";
-import { exigirRelevador } from "@/lib/auth/relevador";
+import { relevadorParaMirar } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { fechaHora, hora } from "@/lib/fechas";
 
@@ -35,7 +35,7 @@ export default async function PaginaModulo({
   params: Promise<{ modulo: string }>;
   searchParams: Promise<{ ver?: string; guardada?: string; revalidada?: string }>;
 }) {
-  const relevador = await exigirRelevador();
+  const relevador = await relevadorParaMirar();
   const { modulo: codigo } = await params;
   const { ver, guardada, revalidada } = await searchParams;
   if (!/^[A-Z]{2,4}$/.test(codigo)) notFound();

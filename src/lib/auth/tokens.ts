@@ -7,6 +7,7 @@ export const AUDIENCIA = {
   relevador: "dim360:relevador",
   dispositivo: "dim360:dispositivo",
   admin: "dim360:admin",
+  vista: "dim360:vista",
 } as const;
 export type TipoToken = keyof typeof AUDIENCIA;
 
@@ -22,6 +23,8 @@ export const DURACION = {
   admin: 12 * 3600,
   /** …y 12 horas como máximo desde el ingreso (D-020, excepción al estándar DIA 03 §3). */
   adminMaximo: 12 * 3600,
+  /** Mirar el portal como un relevador (D-025). */
+  vista: 2 * 3600,
 } as const;
 
 const produccion = process.env.NODE_ENV === "production";
@@ -31,6 +34,8 @@ export const COOKIE = {
   relevador: produccion ? "__Host-dim360-relevador" : "dim360-relevador",
   dispositivo: produccion ? "__Host-dim360-dispositivo" : "dim360-dispositivo",
   admin: produccion ? "__Host-dim360-admin" : "dim360-admin",
+  /** El equipo mira el portal como un relevador (D-025). */
+  vista: produccion ? "__Host-dim360-vista" : "dim360-vista",
 } as const;
 
 export function opcionesCookie(maxAge: number) {
@@ -71,6 +76,14 @@ export interface DatosSesionAdmin extends JWTPayload {
   sv: number;
   /** Momento del ingreso (segundos), para el máximo de 10 horas. */
   inicio: number;
+}
+
+/** «Ver como» (D-025): a quién mira el equipo y quién del equipo mira. */
+export interface DatosVista extends JWTPayload {
+  /** relevadores.id */
+  sub: string;
+  /** usuarios_admin.id: la vista vale solo con la sesión del panel de esa misma persona. */
+  adm: string;
 }
 
 export interface DatosSesionRelevador extends JWTPayload {

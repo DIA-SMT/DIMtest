@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { leerClave, MENSAJE_MAX, problemaMensaje } from "@/domain/seguimiento";
 import { valoresDe, type EstadoAccion } from "@/lib/accion";
 import { adminConPermiso } from "@/lib/auth/admin";
-import { leerRelevador } from "@/lib/auth/relevador";
+import { leerRelevador, leerVista, SOLO_MIRAR } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { claveDeError, mensajeError } from "@/lib/errores";
 import { log } from "@/lib/log";
@@ -24,6 +24,7 @@ function errorDe(error: unknown, formData: FormData): EstadoAccion {
 
 /** Portal: el relevador escribe en un expediente (D-019). */
 export async function escribirSeguimientoAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  if (await leerVista()) return { error: SOLO_MIRAR };
   const relevador = await leerRelevador();
   if (!relevador) return { error: mensajeError("no_autenticado") };
   const { clave, texto, problema } = leerMensaje(formData);
@@ -58,6 +59,8 @@ export async function responderDimAccion(_previo: EstadoAccion, formData: FormDa
 
 /** Portal: el relevador abrió el expediente; lo del equipo hasta ahora deja de ser novedad. */
 export async function marcarVistoAccion(texto: string): Promise<void> {
+  // El equipo mirando como un relevador (D-025) no le cambia lo que tiene sin leer.
+  if (await leerVista()) return;
   const relevador = await leerRelevador();
   const clave = leerClave(texto);
   if (!relevador || !clave) return;

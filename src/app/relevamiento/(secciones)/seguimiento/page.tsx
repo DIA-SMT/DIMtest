@@ -4,7 +4,7 @@ import { EstadoVacio } from "@/components/ui";
 import { primerNombre } from "@/domain/nombres";
 import { InsigniaEstadoExpediente, InsigniaNovedad, InsigniaTipoExpediente } from "@/features/seguimiento/components/insignias";
 import { listarExpedientes } from "@/features/seguimiento/servicio";
-import { exigirRelevador } from "@/lib/auth/relevador";
+import { relevadorParaMirar } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { fecha } from "@/lib/fechas";
 import { resumir } from "@/lib/formato";
@@ -22,7 +22,7 @@ const PESTANAS = [
  * de toda la DIM, para sumarse a uno que ya está.
  */
 export default async function PaginaSeguimiento({ searchParams }: { searchParams: Promise<{ ver?: string; terminados?: string }> }) {
-  const relevador = await exigirRelevador();
+  const relevador = await relevadorParaMirar();
   const sp = await searchParams;
   const ver = sp.ver === "todos" ? "todos" : "mios";
   const conTerminados = sp.terminados === "1";

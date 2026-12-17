@@ -8,7 +8,7 @@ import { FormMensaje, MarcarVisto } from "@/features/seguimiento/components/form
 import { InsigniaEstadoExpediente, InsigniaTipoExpediente } from "@/features/seguimiento/components/insignias";
 import { LineaDeTiempo } from "@/features/seguimiento/components/linea-de-tiempo";
 import { incidenciaDeObservacion, verExpediente } from "@/features/seguimiento/servicio";
-import { exigirRelevador } from "@/lib/auth/relevador";
+import { relevadorParaMirar } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 
 export async function generateMetadata({ params }: { params: Promise<{ clave: string }> }) {
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ clave: st
 
 /** Un expediente: su historia completa, lo que respondió el equipo y para escribirle (D-019). */
 export default async function PaginaExpediente({ params }: { params: Promise<{ clave: string }> }) {
-  const relevador = await exigirRelevador();
+  const relevador = await relevadorParaMirar();
   const c = leerClave((await params).clave);
   if (!c) notFound();
   const d = await conBase(async (q) => {
@@ -32,7 +32,7 @@ export default async function PaginaExpediente({ params }: { params: Promise<{ c
 
   return (
     <div className="space-y-6">
-      <MarcarVisto clave={e.clave} />
+      {relevador.vistaDe ? null : <MarcarVisto clave={e.clave} />}
       <Link href="/relevamiento/seguimiento" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primario-oscuro hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         Seguimiento

@@ -4,6 +4,25 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-025 · El equipo puede ver el portal como cada relevador, solo para mirar
+
+**Fecha:** 2026-12-17 · **Pidió:** DIA
+
+**Contexto.** El panel muestra los datos del equipo, pero no lo que ve cada relevador en su portal: lo que tiene para volver a probar, su Seguimiento y sus avisos. Para detectar algo que se escape, el equipo necesita mirar con los ojos de esa persona, sin entrar con su tarjeta (eso crea una sesión y cuenta como un ingreso).
+
+**Decisión.**
+- En Relevadores, cada persona tiene **«Ver su portal»**. Abre el portal tal como lo ve esa persona, con un aviso fijo arriba: «Estás viendo el portal como …: es solo para mirar».
+- **No se registra nada:**
+  - no se crea sesión de relevador ni cambia su último ingreso, así que no aparece en los informes ni en las métricas;
+  - abrir un expediente no lo marca como leído;
+  - los botones se ven igual que para la persona, pero no guardan nada: tomar o guardar una prueba, pasarla a otro, escribir en Seguimiento y proponer una sugerencia.
+- La vista vale solo con la sesión del panel de quien la abrió, y dura como máximo 2 horas. «Volver al panel» la termina, y salir del panel también.
+- Queda en la auditoría quién miró a quién (`relevador.ver_como`), que es un registro de seguridad y no un informe.
+
+**Consecuencias.** Cookie propia (`dim360-vista`, audiencia `dim360:vista`) con el relevador y el usuario del panel. Las páginas del portal piden `relevadorParaMirar()`. Las acciones siguen pidiendo `exigirRelevador()`, que rechaza la vista. Una acción nueva del portal que lea la sesión con `leerRelevador()` tiene que rechazar primero la vista (`leerVista()`).
+
+---
+
 ## D-024 · El ingreso muestra una tarjeta por relevador y «Soy nuevo/a»
 
 **Fecha:** 2026-12-17 · **Pidió:** DIA · **Cambia:** D-002 y D-012 (ingreso con nombre)

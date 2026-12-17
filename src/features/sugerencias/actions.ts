@@ -13,7 +13,7 @@ import {
 } from "@/domain/sugerencias";
 import { leerFormulario, valoresDe, type EstadoAccion } from "@/lib/accion";
 import { adminConPermiso } from "@/lib/auth/admin";
-import { leerRelevador } from "@/lib/auth/relevador";
+import { leerRelevador, leerVista, SOLO_MIRAR } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
 import { claveDeError, mensajeError } from "@/lib/errores";
 import { log } from "@/lib/log";
@@ -40,6 +40,7 @@ const esquemaSugerencia = z.object({
 
 /** Portal: el relevador propone una función nueva, una mejora u otra idea. */
 export async function proponerSugerenciaAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  if (await leerVista()) return { error: SOLO_MIRAR };
   const relevador = await leerRelevador();
   if (!relevador) return { error: mensajeError("no_autenticado") };
   const leido = leerFormulario(esquemaSugerencia, formData);

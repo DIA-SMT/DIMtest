@@ -10,6 +10,7 @@ import { LARGO_MAXIMO_USUARIO, normalizarUsuario, problemaUsuario } from "@/doma
 import { leerFormulario, valoresDe, type EstadoAccion } from "@/lib/accion";
 import { borrarArchivos, guardarArchivo, prepararArchivos } from "@/lib/almacenamiento";
 import { adminConPermiso, borrarSesionAdmin, emitirSesionAdmin, exigirAdmin, ipDelPedido, leerAdmin } from "@/lib/auth/admin";
+import { borrarVista, emitirVista } from "@/lib/auth/relevador";
 import { generarClaveTemporal, hashearClave, problemasDeClave, verificarClave } from "@/lib/auth/clave";
 import { conBase } from "@/lib/db";
 import { claveDeError, mensajeError } from "@/lib/errores";
@@ -92,6 +93,7 @@ export async function ingresarAdminAccion(_previo: EstadoAccion, formData: FormD
 export async function salirAdminAccion() {
   const u = await leerAdmin();
   if (u) await conBase((q) => auditar(q, u, "admin.salida"));
+  await borrarVista();
   await borrarSesionAdmin();
   redirect("/admin/ingresar");
 }
@@ -394,6 +396,30 @@ export async function separarRelevadorAccion(formData: FormData) {
   });
   revalidatePath("/admin", "layout");
   revalidatePath("/relevamiento", "layout");
+}
+
+/**
+ * «Ver como» (D-025): el equipo mira el portal como ese relevador, sin crear su sesión ni
+ * tocar su último ingreso. Queda en la auditoría quién miró a quién; no en los informes.
+ */
+export async function verComoRelevadorAccion(formData: FormData) {
+  const u = await exigirAdmin("panel.ver");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) return;
+  const ok = await conBase(async (q) => {
+    const [r] = await q<{ id: string }>("select id from relevadores where id = $1 and unificado_en is null", [id]);
+    if (r) await auditar(q, u, "relevador.ver_como", { id });
+    return !!r;
+  });
+  if (!ok) return;
+  await emitirVista(id, u.id);
+  redirect("/relevamiento");
+}
+
+/** Termina el «ver como» y vuelve a Relevadores. */
+export async function salirDeLaVistaAccion() {
+  await borrarVista();
+  redirect("/admin/relevadores");
 }
 
 export async function borrarRelevadorAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
