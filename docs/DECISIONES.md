@@ -4,6 +4,29 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-026 · «Recientes»: lo último que hicieron los relevadores, en detalle
+
+**Fecha:** 2026-12-18 · **Pidió:** DIA
+
+**Contexto.** El tablero muestra una «Actividad reciente» corta, de pocas líneas y sin detalle. El equipo quiere ver qué hizo cada relevador sin recorrer observaciones, incidencias, Seguimiento y sugerencias por separado.
+
+**Decisión.**
+- Nueva sección **Recientes** en el panel, después de Tablero. Muestra lo más nuevo primero, agrupado por día, con 40 ítems por página.
+- Junta lo que hacen los relevadores en el portal:
+  - **pruebas**, con el resultado, la observación completa, el caso usado, la prioridad sugerida y la cantidad de adjuntos; marca si fue una revalidación o una prueba repetida;
+  - **mensajes en Seguimiento**, con el texto y el expediente;
+  - **sugerencias**, con el título, el tipo y el detalle;
+  - **pruebas que le pasaron a otro relevador** (D-023);
+  - **ingresos al portal**: por defecto no se muestran, porque son muchos y dicen poco; se ven eligiéndolos en el filtro.
+- Cada ítem lleva al lugar del panel donde se gestiona. Arriba aparece **«Probando ahora»**, con las pruebas que alguien tiene abiertas.
+- Filtros por relevador (reconoce a la persona por todos sus perfiles, D-022) y por tipo.
+- El nombre es el que quedó registrado, como en el resto del panel.
+- Solo lee lo que ya está registrado: no agrega tablas ni guarda nada nuevo. «Ver su portal» (D-025) no aparece porque no se registra como actividad de relevador.
+
+**Consecuencias.** La consulta vive en `src/features/admin/recientes.ts`. Una actividad nueva del portal que valga la pena seguir se suma ahí.
+
+---
+
 ## D-025 · El equipo puede ver el portal como cada relevador, solo para mirar
 
 **Fecha:** 2026-12-17 · **Pidió:** DIA
