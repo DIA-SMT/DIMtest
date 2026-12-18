@@ -262,6 +262,9 @@ export default async function Tablero() {
                 <h2 id="titulo-actividad" className="text-lg font-bold text-institucional">
                   Actividad reciente
                 </h2>
+                <Link href="/admin/recientes" className="ml-auto text-sm font-semibold text-primario-oscuro hover:underline">
+                  Ver todo en detalle
+                </Link>
               </div>
               {actividad.length === 0 ? (
                 <p className="p-4 text-sm text-texto-secundario">Todavía no hay actividad. Cuando la DIM empiece a probar, aparece acá.</p>

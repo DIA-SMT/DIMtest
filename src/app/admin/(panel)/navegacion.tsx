@@ -20,6 +20,7 @@ import {
   Users,
   Wrench,
   X,
+  History,
   type LucideIcon,
 } from "lucide-react";
 import { MarcaCiudad } from "@/components/ui";
@@ -63,6 +64,7 @@ export function Navegacion({
 
   const items: Item[] = [
     { href: "/admin", texto: "Tablero", icono: LayoutDashboard },
+    { href: "/admin/recientes", texto: "Recientes", icono: History },
     { href: "/admin/pruebas", texto: "Pruebas", icono: ClipboardList },
     { href: "/admin/observaciones", texto: "Observaciones", icono: MessageSquareText, contador: sinRevisar },
     { href: "/admin/incidencias", texto: "Incidencias", icono: ShieldAlert },
