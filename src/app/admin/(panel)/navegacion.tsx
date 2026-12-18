@@ -37,7 +37,7 @@ interface Item {
 
 /**
  * Barra superior del panel con el lenguaje de Applaza: marca a la izquierda, secciones al
- * centro (subrayado azul en la activa) y la persona a la derecha. Debajo de 1536 px las
+ * centro (subrayado azul en la activa) y la persona a la derecha. Debajo de 1600 px las
  * secciones pasan a un menú que entra desde la derecha.
  */
 export function Navegacion({
@@ -139,17 +139,17 @@ export function Navegacion({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-borde bg-superficie shadow-[0_1px_0_rgb(9_35_76/0.03)]">
-        <div className="flex h-[72px] items-center gap-4 px-4 sm:px-6 2xl:px-10">
+        <div className="flex h-[72px] items-center gap-4 px-4 sm:px-6 min-[100rem]:px-10">
           <Link href="/admin" aria-label="DIM360 QA, ir al tablero" className="-ml-1 shrink-0 rounded-xl p-1">
-            <span className="2xl:hidden min-[120rem]:block">
+            <span className="min-[100rem]:hidden min-[120rem]:block">
               <MarcaCiudad subtitulo="Panel del equipo" />
             </span>
-            <span className="hidden 2xl:block min-[120rem]:hidden">
+            <span className="hidden min-[100rem]:block min-[120rem]:hidden">
               <MarcaCiudad compacta subtitulo="Panel del equipo" />
             </span>
           </Link>
 
-          <nav aria-label="Secciones del panel" className="hidden min-w-0 flex-1 justify-center 2xl:flex">
+          <nav aria-label="Secciones del panel" className="hidden min-w-0 flex-1 justify-center min-[100rem]:flex">
             <ul className="flex gap-0.5">
               {items.map((i) => (
                 <li key={i.href}>
@@ -170,7 +170,7 @@ export function Navegacion({
             </ul>
           </nav>
 
-          <div className="ml-auto hidden shrink-0 items-center gap-2.5 2xl:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-1.5 min-[100rem]:flex">
             <Link
               href="/admin/buscar"
               title="Buscar en todo el sistema (Ctrl+K)"
@@ -181,15 +181,15 @@ export function Navegacion({
             >
               <Search aria-hidden="true" className="size-[19px]" />
             </Link>
-            <Link href="/admin/cuenta" className="flex items-center gap-2.5 rounded-full p-0.5 pr-1 hover:bg-superficie-azul" title="Mi cuenta">
-              <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-superficie-azul text-xs font-bold text-primario">
-                {iniciales(nombre)}
-              </span>
-              <span className="hidden text-xs leading-tight 3xl:block">
-                <strong className="block text-institucional">{nombre}</strong>
-                <small className="mt-0.5 block text-[11px] text-texto-secundario">{rol}</small>
-              </span>
-              <span className="sr-only 3xl:hidden">{nombre}, mi cuenta</span>
+            {/* Solo las iniciales: el nombre y el rol se ven al pasar el mouse y en Mi cuenta. */}
+            <Link
+              href="/admin/cuenta"
+              title={`${nombre} · ${rol} · Mi cuenta`}
+              aria-current={activo("/admin/cuenta") ? "page" : undefined}
+              className="grid size-10 place-items-center rounded-full bg-superficie-azul text-xs font-bold text-primario ring-primario/40 hover:ring-2 aria-[current=page]:ring-2"
+            >
+              <span aria-hidden="true">{iniciales(nombre)}</span>
+              <span className="sr-only">{nombre}, mi cuenta</span>
             </Link>
             <form action={salirAdminAccion}>
               <button
@@ -207,7 +207,7 @@ export function Navegacion({
             href="/admin/buscar"
             aria-label="Buscar en todo el sistema"
             onClick={() => (enfocarBuscador.current = true)}
-            className="ml-auto grid size-11 place-items-center rounded-[14px] border border-borde bg-superficie text-institucional hover:bg-superficie-azul 2xl:hidden"
+            className="ml-auto grid size-11 place-items-center rounded-[14px] border border-borde bg-superficie text-institucional hover:bg-superficie-azul min-[100rem]:hidden"
           >
             <Search aria-hidden="true" className="size-[19px]" />
           </Link>
@@ -217,7 +217,7 @@ export function Navegacion({
             onClick={() => setAbierto(true)}
             aria-expanded={abierto}
             aria-controls="menu-admin"
-            className="inline-flex h-11 items-center gap-2 rounded-[14px] border border-borde bg-superficie px-4 text-[15px] font-bold text-institucional hover:bg-superficie-azul 2xl:hidden"
+            className="inline-flex h-11 items-center gap-2 rounded-[14px] border border-borde bg-superficie px-4 text-[15px] font-bold text-institucional hover:bg-superficie-azul min-[100rem]:hidden"
           >
             <Menu aria-hidden="true" className="size-[19px]" />
             Menú
@@ -230,7 +230,7 @@ export function Navegacion({
       <div
         aria-hidden="true"
         onClick={cerrar}
-        className={`fixed inset-0 z-50 bg-institucional/45 transition-opacity 2xl:hidden ${abierto ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed inset-0 z-50 bg-institucional/45 transition-opacity min-[100rem]:hidden ${abierto ? "opacity-100" : "pointer-events-none opacity-0"}`}
       />
       <aside
         id="menu-admin"
@@ -238,7 +238,7 @@ export function Navegacion({
         aria-modal="true"
         aria-label="Menú del panel"
         inert={!abierto}
-        className={`fixed inset-y-0 right-0 z-50 flex w-[min(340px,88vw)] flex-col overflow-y-auto rounded-l-3xl bg-superficie px-5 pt-5 pb-4 shadow-[-16px_0_45px_rgb(9_35_76/0.22)] transition-transform duration-200 ease-salida 2xl:hidden ${
+        className={`fixed inset-y-0 right-0 z-50 flex w-[min(340px,88vw)] flex-col overflow-y-auto rounded-l-3xl bg-superficie px-5 pt-5 pb-4 shadow-[-16px_0_45px_rgb(9_35_76/0.22)] transition-transform duration-200 ease-salida min-[100rem]:hidden ${
           abierto ? "translate-x-0" : "translate-x-[105%]"
         }`}
       >
