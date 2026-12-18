@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Bot,
@@ -21,6 +21,7 @@ import {
   Wrench,
   X,
   History,
+  Search,
   type LucideIcon,
 } from "lucide-react";
 import { MarcaCiudad } from "@/components/ui";
@@ -58,6 +59,14 @@ export function Navegacion({
   sugerenciasNuevas: number;
 }) {
   const ruta = usePathname();
+  const router = useRouter();
+  // Quien eligió buscar (lupa o atajo) llega con el cursor en el buscador.
+  const enfocarBuscador = useRef(false);
+  useEffect(() => {
+    if (!enfocarBuscador.current || ruta !== "/admin/buscar") return;
+    enfocarBuscador.current = false;
+    document.getElementById("buscar-q")?.focus();
+  }, [ruta]);
   const [abierto, setAbierto] = useState(false);
   const botonMenu = useRef<HTMLButtonElement>(null);
   const botonCerrar = useRef<HTMLButtonElement>(null);
@@ -93,6 +102,27 @@ export function Navegacion({
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
   }, [abierto]);
+
+  // Buscador (D-027): Ctrl+K (o Cmd+K) en cualquier lado, o «/» si no se está escribiendo.
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      const destino = e.target as HTMLElement | null;
+      const escribiendo = !!destino && (destino.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(destino.tagName));
+      const atajo = ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !escribiendo && !e.ctrlKey && !e.metaKey && !e.altKey);
+      if (!atajo) return;
+      e.preventDefault();
+      const campo = document.getElementById("buscar-q") as HTMLInputElement | null;
+      if (campo) {
+        campo.focus();
+        campo.select();
+      } else {
+        enfocarBuscador.current = true;
+        router.push("/admin/buscar");
+      }
+    };
+    document.addEventListener("keydown", alTeclear);
+    return () => document.removeEventListener("keydown", alTeclear);
+  }, [router]);
 
   function cerrar() {
     setAbierto(false);
@@ -141,6 +171,16 @@ export function Navegacion({
           </nav>
 
           <div className="ml-auto hidden shrink-0 items-center gap-2.5 2xl:flex">
+            <Link
+              href="/admin/buscar"
+              title="Buscar en todo el sistema (Ctrl+K)"
+              aria-label="Buscar en todo el sistema"
+              aria-current={activo("/admin/buscar") ? "page" : undefined}
+              onClick={() => (enfocarBuscador.current = true)}
+              className={`grid size-10 place-items-center rounded-full transition-colors hover:bg-superficie-azul hover:text-primario ${activo("/admin/buscar") ? "bg-superficie-azul text-primario" : "text-institucional"}`}
+            >
+              <Search aria-hidden="true" className="size-[19px]" />
+            </Link>
             <Link href="/admin/cuenta" className="flex items-center gap-2.5 rounded-full p-0.5 pr-1 hover:bg-superficie-azul" title="Mi cuenta">
               <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-superficie-azul text-xs font-bold text-primario">
                 {iniciales(nombre)}
@@ -163,13 +203,21 @@ export function Navegacion({
             </form>
           </div>
 
+          <Link
+            href="/admin/buscar"
+            aria-label="Buscar en todo el sistema"
+            onClick={() => (enfocarBuscador.current = true)}
+            className="ml-auto grid size-11 place-items-center rounded-[14px] border border-borde bg-superficie text-institucional hover:bg-superficie-azul 2xl:hidden"
+          >
+            <Search aria-hidden="true" className="size-[19px]" />
+          </Link>
           <button
             ref={botonMenu}
             type="button"
             onClick={() => setAbierto(true)}
             aria-expanded={abierto}
             aria-controls="menu-admin"
-            className="ml-auto inline-flex h-11 items-center gap-2 rounded-[14px] border border-borde bg-superficie px-4 text-[15px] font-bold text-institucional hover:bg-superficie-azul 2xl:hidden"
+            className="inline-flex h-11 items-center gap-2 rounded-[14px] border border-borde bg-superficie px-4 text-[15px] font-bold text-institucional hover:bg-superficie-azul 2xl:hidden"
           >
             <Menu aria-hidden="true" className="size-[19px]" />
             Menú

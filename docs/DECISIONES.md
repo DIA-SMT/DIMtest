@@ -4,6 +4,36 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-027 · Buscador en todo el sistema
+
+**Fecha:** 2026-12-18 · **Pidió:** DIA
+
+**Contexto.** Para encontrar una incidencia, un caso o lo que escribió alguien había que saber en qué sección buscar. Cada sección tenía su propio filtro de texto.
+
+**Decisión.**
+- Nueva página **Buscar** (`/admin/buscar`). Se llega:
+  - con la lupa de la barra del panel;
+  - con **Ctrl+K** (Cmd+K en Mac);
+  - con **/** cuando no se está escribiendo en un campo.
+- Busca a la vez en:
+  - **pruebas** del catálogo;
+  - **incidencias**: descripción, lo observado, la solución, quién la reportó y el responsable;
+  - **observaciones**: texto, caso usado y relevador;
+  - **relevadores**: una persona por resultado, buscada por los nombres de todos sus perfiles (D-022);
+  - **sugerencias**;
+  - **mensajes de Seguimiento**.
+- Qué se puede escribir:
+  - **Palabras:** sin importar tildes ni mayúsculas. Tienen que aparecer todas.
+  - **Números:** `INC-34`, `inc 34`, `OBS-12`, `SUG-3`. Un número suelto (`34`, `#34`) se busca en los tres tipos.
+  - **Códigos de prueba:** `PAD-01`, `pad 1`. Traen la prueba con sus incidencias y observaciones; si además hay palabras, solo lo de esa prueba que las tenga.
+- Si lo buscado es un solo código que existe (`INC-34`, `PAD-01`), lleva directo a su página.
+- Cada grupo muestra hasta 8 resultados con el total y «Ver los N», hasta 100. Lo encontrado aparece resaltado en el texto.
+- Solo lee: no agrega tablas ni índices. Con el volumen actual (cientos de filas) alcanza sin índices de texto.
+
+**Consecuencias.** La lógica de interpretar lo escrito está en `src/domain/busqueda.ts`, con tests; la consulta, en `src/features/admin/busqueda.ts`. Si el volumen crece mucho, se evalúa `pg_trgm`.
+
+---
+
 ## D-026 · «Recientes»: lo último que hicieron los relevadores, en detalle
 
 **Fecha:** 2026-12-18 · **Pidió:** DIA
