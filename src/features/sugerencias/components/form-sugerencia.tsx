@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { Send } from "lucide-react";
+import { useActionState, useState } from "react";
+import { Paperclip, Send } from "lucide-react";
 import { BotonEnviar, Campo, CLASE_CONTROL } from "@/components/formulario";
 import { Aviso } from "@/components/ui";
 import { AYUDA_TIPO_SUGERENCIA, DETALLE_SUGERENCIA_MAX, NOMBRE_TIPO_SUGERENCIA, TIPOS_SUGERENCIA, TITULO_SUGERENCIA_MAX } from "@/domain/sugerencias";
@@ -13,6 +13,7 @@ export function FormSugerencia({ modulos }: { modulos: { codigo: string; nombre:
   const [estado, enviar] = useActionState<EstadoAccion, FormData>(proponerSugerenciaAccion, ESTADO_INICIAL);
   const errores = estado.errores ?? {};
   const v = estado.valores ?? {};
+  const [archivos, setArchivos] = useState<string[]>([]);
 
   return (
     <form action={enviar} className="space-y-5 rounded-panel border border-borde bg-superficie p-4 shadow-tarjeta sm:p-6">
@@ -105,6 +106,31 @@ export function FormSugerencia({ modulos }: { modulos: { codigo: string; nombre:
           aria-invalid={errores.detalle ? true : undefined}
           aria-describedby="detalle-ayuda"
           className={CLASE_CONTROL}
+        />
+      </Campo>
+
+      <Campo
+        id="evidencias"
+        etiqueta="Adjuntos (opcional)"
+        ayuda="Capturas, fotos (JPG, PNG, WebP) o PDF que ayuden a entender la idea. Hasta 5 archivos de 8 MB."
+        error={errores.evidencias}
+      >
+        <label
+          htmlFor="evidencias"
+          className="flex min-h-12 cursor-pointer items-center gap-2 rounded-control border border-dashed border-borde-control bg-fondo px-3 py-2 text-sm font-semibold text-primario-oscuro hover:border-primario"
+        >
+          <Paperclip aria-hidden="true" className="size-4 shrink-0" />
+          {archivos.length ? `${archivos.length} archivo${archivos.length > 1 ? "s" : ""}: ${archivos.join(", ")}` : "Elegir archivos o sacar una foto"}
+        </label>
+        <input
+          id="evidencias"
+          name="evidencias"
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          aria-describedby="evidencias-ayuda"
+          className="sr-only"
+          onChange={(e) => setArchivos(Array.from(e.target.files ?? []).map((f) => f.name))}
         />
       </Campo>
 

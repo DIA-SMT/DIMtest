@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Lightbulb } from "lucide-react";
 import { Aviso, EstadoVacio, TituloSeccion } from "@/components/ui";
+import { AdjuntosSugerencia } from "@/features/sugerencias/components/adjuntos";
 import { FormSugerencia } from "@/features/sugerencias/components/form-sugerencia";
 import { InsigniaEstadoSugerencia, InsigniaTipoSugerencia, numeroSugerencia } from "@/features/sugerencias/components/insignias";
 import { listarModulos } from "@/features/relevamiento/servicio";
@@ -73,6 +74,7 @@ export default async function PaginaSugerencias({ searchParams }: { searchParams
                 </div>
                 <h3 className="mt-2 leading-snug font-semibold">{s.titulo}</h3>
                 <p className="mt-1 text-sm whitespace-pre-line text-texto-secundario">{s.detalle}</p>
+                <AdjuntosSugerencia adjuntos={s.adjuntos} />
                 <Link
                   href={`/relevamiento/seguimiento/${numeroSugerencia(s.numero)}`}
                   className="mt-3 inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-primario-oscuro hover:underline"

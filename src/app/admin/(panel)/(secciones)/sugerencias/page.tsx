@@ -5,7 +5,9 @@ import { esEstadoSugerencia, esTipoSugerencia, ESTADOS_SUGERENCIA, NOMBRE_ESTADO
 import { opcionesModulos } from "@/features/admin/consultas";
 import { aBusqueda, BarraFiltros, FiltroSelect, FiltroTexto, Paginacion, param } from "@/features/admin/components/filtros";
 import { listarSugerencias, resumenSugerencias } from "@/features/sugerencias/consultas";
+import { AdjuntosSugerencia } from "@/features/sugerencias/components/adjuntos";
 import { FormRespuestaSugerencia } from "@/features/sugerencias/components/form-respuesta";
+import { adjuntosDeSugerencias } from "@/features/sugerencias/servicio";
 import { InsigniaEstadoSugerencia, InsigniaTipoSugerencia, numeroSugerencia } from "@/features/sugerencias/components/insignias";
 import { InsigniaEsperaRespuesta } from "@/features/seguimiento/components/insignias";
 import { LineaDeTiempo } from "@/features/seguimiento/components/linea-de-tiempo";
@@ -29,7 +31,7 @@ export default async function Sugerencias({ searchParams }: { searchParams: Prom
   const busqueda = param(sp, "q");
   const pagina = Math.max(1, Number(param(sp, "pagina")) || 1);
 
-  const { filas, r, modulos, hilos } = await conBase(async (q) => {
+  const { filas, r, modulos, hilos, adjuntos } = await conBase(async (q) => {
     const filas = await listarSugerencias(q, {
       estado: estado === "abiertas" || esEstadoSugerencia(estado) ? estado : undefined,
       tipo: esTipoSugerencia(tipo) ? tipo : undefined,
@@ -44,7 +46,8 @@ export default async function Sugerencias({ searchParams }: { searchParams: Prom
       const exp = await verExpediente(q, { tipo: "SUG", numero: f.numero });
       if (exp) hilos.set(f.numero, exp);
     }
-    return { filas, r: await resumenSugerencias(q), modulos: await opcionesModulos(q), hilos };
+    const adjuntos = await adjuntosDeSugerencias(q, filas.map((f) => f.id));
+    return { filas, r: await resumenSugerencias(q), modulos: await opcionesModulos(q), hilos, adjuntos };
   });
   const total = filas[0]?.total ?? 0;
   const conFiltros = [estado, tipo, modulo, busqueda].some(Boolean);
@@ -102,6 +105,7 @@ export default async function Sugerencias({ searchParams }: { searchParams: Prom
                 <p className="mt-1 text-xs text-texto-secundario">{s.modulo ? `${s.modulo_codigo} · ${s.modulo}` : "General"}</p>
                 <h2 className="mt-2 leading-snug font-semibold">{s.titulo}</h2>
                 <blockquote className="mt-2 border-l-2 border-borde pl-3 text-sm whitespace-pre-line">{s.detalle}</blockquote>
+                <AdjuntosSugerencia adjuntos={adjuntos.get(s.id) ?? []} />
                 {hilos.get(s.numero)?.linea.some((i) => i.tipo !== "sugerencia") ? (
                   <div className="mt-3 border-t border-borde pt-3">
                     <p className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-texto-secundario uppercase">

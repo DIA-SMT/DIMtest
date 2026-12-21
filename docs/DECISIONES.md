@@ -4,6 +4,22 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-028 · Adjuntos en las sugerencias
+
+**Fecha:** 2026-12-21 · **Pidió:** DIM (por el grupo de implementación)
+
+**Contexto.** Para explicar una idea, a veces hace falta mostrar una pantalla. Las pruebas ya aceptaban evidencias, pero las sugerencias solo tenían texto.
+
+**Decisión.**
+- Al proponer una sugerencia se pueden adjuntar hasta 5 archivos de 8 MB (JPG, PNG, WebP o PDF), con los mismos límites y validaciones que las evidencias de una prueba.
+- Se guardan en la misma tabla `evidencias`, con una columna nueva `sugerencia_id`. Cada archivo es de una sola cosa: una ejecución, una incidencia o una sugerencia.
+- Los ve el equipo (Panel → Sugerencias) y quien la propuso (Portal → Sugerencias), por `/evidencias/<id>`. Las sugerencias no se comparten entre relevadores, así que sus adjuntos tampoco.
+- En Recientes se cuentan los adjuntos de cada sugerencia.
+
+**Consecuencias.** Migración `20261221120000_adjuntos_sugerencias.sql`: agrega la columna y cambia la regla de origen por una que incluye las sugerencias (primero agrega la nueva, después borra la vieja).
+
+---
+
 ## D-027 · Buscador en todo el sistema
 
 **Fecha:** 2026-12-18 · **Pidió:** DIA

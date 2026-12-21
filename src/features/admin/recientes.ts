@@ -82,7 +82,8 @@ export async function recientes(q: Consulta, f: FiltrosRecientes = {}): Promise<
       left join modulos mm on mm.codigo = pm.modulo_codigo
      where ms.autor = 'relevador' and ${de("ms.relevador_id")}
     union all
-    select 'sugerencia', s.creada_at, s.relevador_nombre, null, null, ms2.nombre, null, s.detalle, s.titulo, null, false, false, 0,
+    select 'sugerencia', s.creada_at, s.relevador_nombre, null, null, ms2.nombre, null, s.detalle, s.titulo, null, false, false,
+           (select count(*)::int from evidencias ev where ev.sugerencia_id = s.id),
            s.numero, s.tipo
       from sugerencias s left join modulos ms2 on ms2.codigo = s.modulo_codigo
      where ${de("s.relevador_id")}

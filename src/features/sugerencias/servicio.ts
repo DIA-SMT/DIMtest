@@ -17,6 +17,28 @@ export interface NuevaSugerencia {
   moduloCodigo: string | null;
   titulo: string;
   detalle: string;
+  /** Archivos ya guardados en el almacén (D-028). */
+  evidencias?: { nombre: string; mime: string; tamano: number; ruta: string }[];
+}
+
+export interface AdjuntoSugerencia {
+  id: string;
+  nombre: string;
+  mime: string;
+  tamano: number;
+}
+
+/** Los adjuntos de cada sugerencia, por id (D-028). */
+export async function adjuntosDeSugerencias(q: Consulta, ids: string[]): Promise<Map<string, AdjuntoSugerencia[]>> {
+  const mapa = new Map<string, AdjuntoSugerencia[]>();
+  if (!ids.length) return mapa;
+  const filas = await q<AdjuntoSugerencia & { sugerencia_id: string }>(
+    `select sugerencia_id, id, nombre_original as nombre, tipo_mime as mime, tamano_bytes as tamano
+       from evidencias where sugerencia_id = any($1::uuid[]) order by creada_at, nombre_original`,
+    [ids],
+  );
+  for (const { sugerencia_id, ...a } of filas) mapa.set(sugerencia_id, [...(mapa.get(sugerencia_id) ?? []), a]);
+  return mapa;
 }
 
 /** La escribe un relevador desde el portal. */
@@ -30,11 +52,17 @@ export async function crearSugerencia(q: Consulta, relevador: { relevadorId: str
     const [m] = await q("select 1 from modulos where codigo = $1", [s.moduloCodigo]);
     if (!m) throw new ErrorDominio("modulo_inexistente");
   }
-  const [fila] = await q<{ numero: number }>(
+  const [fila] = await q<{ id: string; numero: number }>(
     `insert into sugerencias (relevador_id, relevador_nombre, tipo, modulo_codigo, titulo, detalle)
-     values ($1, $2, $3, $4, $5, $6) returning numero`,
+     values ($1, $2, $3, $4, $5, $6) returning id, numero`,
     [relevador.relevadorId, relevador.nombre, s.tipo, s.moduloCodigo, s.titulo.trim(), s.detalle.trim()],
   );
+  for (const ev of s.evidencias ?? []) {
+    await q(
+      "insert into evidencias (sugerencia_id, nombre_original, tipo_mime, tamano_bytes, ruta, subida_por) values ($1, $2, $3, $4, $5, $6)",
+      [fila.id, ev.nombre, ev.mime, ev.tamano, ev.ruta, relevador.nombre],
+    );
+  }
   return fila.numero;
 }
 
@@ -48,11 +76,13 @@ export interface SugerenciaPropia {
   respuesta: string;
   respondidaAt: Date | null;
   creadaAt: Date;
+  adjuntos: AdjuntoSugerencia[];
 }
 
 /** Las que escribió un relevador, las más nuevas primero (las ve en el portal con la respuesta del equipo). */
 export async function sugerenciasDeRelevador(q: Consulta, relevadorId: string): Promise<SugerenciaPropia[]> {
   const filas = await q<{
+    id: string;
     numero: number;
     tipo: TipoSugerencia;
     modulo: string | null;
@@ -63,12 +93,13 @@ export async function sugerenciasDeRelevador(q: Consulta, relevadorId: string): 
     respondida_at: Date | null;
     creada_at: Date;
   }>(
-    `select s.numero, s.tipo, m.nombre as modulo, s.titulo, s.detalle, s.estado, s.respuesta, s.respondida_at, s.creada_at
+    `select s.id, s.numero, s.tipo, m.nombre as modulo, s.titulo, s.detalle, s.estado, s.respuesta, s.respondida_at, s.creada_at
        from sugerencias s left join modulos m on m.codigo = s.modulo_codigo
       where ${DE_LA_PERSONA("s.relevador_id", "$1")}
       order by s.creada_at desc, s.numero desc`,
     [relevadorId],
   );
+  const adjuntos = await adjuntosDeSugerencias(q, filas.map((f) => f.id));
   return filas.map((f) => ({
     numero: f.numero,
     tipo: f.tipo,
@@ -79,6 +110,7 @@ export async function sugerenciasDeRelevador(q: Consulta, relevadorId: string): 
     respuesta: f.respuesta,
     respondidaAt: f.respondida_at,
     creadaAt: f.creada_at,
+    adjuntos: adjuntos.get(f.id) ?? [],
   }));
 }
 
