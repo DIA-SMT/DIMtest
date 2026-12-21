@@ -12,6 +12,7 @@ import {
   TITULO_SUGERENCIA_MAX,
 } from "@/domain/sugerencias";
 import { leerFormulario, valoresDe, type EstadoAccion } from "@/lib/accion";
+import { borrarArchivos, guardarArchivo, prepararArchivos } from "@/lib/almacenamiento";
 import { adminConPermiso } from "@/lib/auth/admin";
 import { leerRelevador, leerVista, SOLO_MIRAR } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
@@ -46,15 +47,33 @@ export async function proponerSugerenciaAccion(_previo: EstadoAccion, formData: 
   const leido = leerFormulario(esquemaSugerencia, formData);
   if (!leido.ok) return leido.estado;
   const d = leido.datos;
+
+  // Adjuntos (D-028): primero al almacén; si algo falla después, se borran.
+  const rutas: string[] = [];
+  const evidencias: { nombre: string; mime: string; tamano: number; ruta: string }[] = [];
+  try {
+    for (const a of await prepararArchivos(formData.getAll("evidencias"))) {
+      const ruta = await guardarArchivo(a);
+      rutas.push(ruta);
+      evidencias.push({ nombre: a.nombre, mime: a.mime, tamano: a.datos.length, ruta });
+    }
+  } catch (error) {
+    await borrarArchivos(rutas);
+    const clave = claveDeError(error);
+    if (!clave) throw error;
+    return { error: "Revisá los datos marcados.", errores: { evidencias: mensajeError(clave) }, valores: valoresDe(formData) };
+  }
+
   let numero: number;
   try {
-    numero = await conBase((q) => crearSugerencia(q, relevador, { tipo: d.tipo, moduloCodigo: d.modulo, titulo: d.titulo, detalle: d.detalle }));
+    numero = await conBase((q) => crearSugerencia(q, relevador, { tipo: d.tipo, moduloCodigo: d.modulo, titulo: d.titulo, detalle: d.detalle, evidencias }));
   } catch (error) {
+    await borrarArchivos(rutas);
     const clave = claveDeError(error);
     if (!clave) throw error;
     return { error: mensajeError(clave), valores: valoresDe(formData) };
   }
-  log("sugerencia.creada", { numero, tipo: d.tipo });
+  log("sugerencia.creada", { numero, tipo: d.tipo, adjuntos: evidencias.length });
   revalidatePath("/relevamiento/sugerencias");
   redirect(`/relevamiento/sugerencias?enviada=${numero}`);
 }
