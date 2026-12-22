@@ -4,6 +4,22 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-029 · El equipo puede pasar el seguimiento de un relevador a otro
+
+**Fecha:** 2026-12-22 · **Pidió:** DIM (Karina Rubio, por el grupo de implementación)
+
+**Contexto.** Karina Rubio sigue las observaciones de Ruben Arevalo. Lo que hay que volver a probar ya se podía pasar (D-023), pero el Seguimiento solo mostraba en «Los míos» lo que cada persona abrió, probó o escribió.
+
+**Decisión.**
+- Desde Panel → Relevadores, «Pasar su seguimiento a…» elige quién hace el seguimiento de esa persona. Lo hace el equipo, con el permiso de gestionar usuarios, y queda en la auditoría.
+- Quien lo recibe ve en «Los míos» las observaciones, incidencias y sugerencias de la otra persona, con los avisos de novedades. Su página de Seguimiento dice de quién es lo que recibió.
+- No es una unificación (D-022): son dos personas. La autoría no cambia, quien lo pasó sigue viendo lo suyo y «Devolverle su seguimiento» lo deshace.
+- No toca lo que hay que volver a probar (D-021, D-023) ni los adjuntos de las sugerencias (D-028).
+
+**Consecuencias.** Migración `20261222120000_pasar_seguimiento.sql`: tres columnas en `relevadores` (`seguimiento_lo_hace`, cuándo y quién). La regla vive en `LO_SIGUE` (`src/features/relevamiento/persona.ts`) y se usa solo para decidir qué es «mío» en Seguimiento.
+
+---
+
 ## D-028 · Adjuntos en las sugerencias
 
 **Fecha:** 2026-12-21 · **Pidió:** DIM (por el grupo de implementación)

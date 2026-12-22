@@ -27,7 +27,7 @@ import {
   crearIncidencia,
 } from "@/features/incidencias/servicio";
 import { pedirSiCorresponde } from "@/features/agente/servicio";
-import { borrarRelevador, separarRelevador, unificarRelevadores } from "@/features/relevamiento/servicio";
+import { borrarRelevador, devolverSeguimiento, pasarSeguimiento, separarRelevador, unificarRelevadores } from "@/features/relevamiento/servicio";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -384,6 +384,37 @@ export async function unificarRelevadorAccion(_previo: EstadoAccion, formData: F
   revalidatePath("/admin", "layout");
   revalidatePath("/relevamiento", "layout");
   return { ok: true, mensaje: "Perfiles unificados." };
+}
+
+/** D-029: el seguimiento de un relevador lo hace otra persona. */
+export async function pasarSeguimientoAccion(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const u = await adminConPermiso("usuarios.gestionar");
+  if (!u) return { error: mensajeError("sin_permiso") };
+  const id = String(formData.get("id") ?? "");
+  const destino = String(formData.get("destino") ?? "");
+  if (!UUID.test(id)) return { error: "Relevador inválido." };
+  if (!UUID.test(destino)) return { error: "Elegí quién va a hacer el seguimiento." };
+  const ok = await conBase(async (q) => {
+    const pasado = await pasarSeguimiento(q, id, destino, u.nombre);
+    if (pasado) await auditar(q, u, "relevador.pasar_seguimiento", { id, destino });
+    return pasado;
+  });
+  if (!ok) return { error: "No se pudo pasar: revisá que sean dos personas distintas." };
+  revalidatePath("/admin", "layout");
+  revalidatePath("/relevamiento", "layout");
+  return { ok: true, mensaje: "Seguimiento pasado." };
+}
+
+export async function devolverSeguimientoAccion(formData: FormData) {
+  const u = await adminConPermiso("usuarios.gestionar");
+  if (!u) return;
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) return;
+  await conBase(async (q) => {
+    if (await devolverSeguimiento(q, id)) await auditar(q, u, "relevador.devolver_seguimiento", { id });
+  });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/relevamiento", "layout");
 }
 
 export async function separarRelevadorAccion(formData: FormData) {

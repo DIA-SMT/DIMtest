@@ -29,7 +29,7 @@ import type { EstadoIncidencia } from "@/domain/incidencias";
 import type { EstadoSugerencia } from "@/domain/sugerencias";
 import { ErrorDominio } from "@/lib/errores";
 import type { Actor } from "@/features/incidencias/servicio";
-import { DE_LA_PERSONA } from "@/features/relevamiento/persona";
+import { LO_SIGUE } from "@/features/relevamiento/persona";
 import { PARA, PENDIENTE } from "@/features/relevamiento/quien-revalida";
 
 export interface ResumenExpediente {
@@ -95,8 +95,8 @@ async function observaciones(q: Consulta, relevadorId: string | null, numero: nu
   return q<FilaBase & { informativa: boolean }>(
     `select e.id, e.numero, e.prueba_codigo as prueba, p.que_probar as titulo, m.nombre as modulo, e.relevador_nombre as autor,
             e.resultado, e.creada_at, coalesce(r.clasificacion = 'informativa', false) as informativa,
-            coalesce(${DE_LA_PERSONA("e.relevador_id", "$1")}
-                     or exists (select 1 from mensajes_seguimiento x where x.ejecucion_id = e.id and ${DE_LA_PERSONA("x.relevador_id", "$1")}), false) as mio,
+            coalesce(${LO_SIGUE("e.relevador_id", "$1")}
+                     or exists (select 1 from mensajes_seguimiento x where x.ejecucion_id = e.id and ${LO_SIGUE("x.relevador_id", "$1")}), false) as mio,
             greatest((select max(x.creado_at) from mensajes_seguimiento x where x.ejecucion_id = e.id and x.autor = 'equipo'),
                      case when r.clasificacion = 'informativa' then r.revisada_at end) as ultima_equipo,
             (select max(x.creado_at) from mensajes_seguimiento x where x.ejecucion_id = e.id and x.autor = 'relevador') as ultima_relevador,
@@ -125,13 +125,13 @@ async function incidencias(q: Consulta, relevadorId: string | null, numero: numb
             -- El resultado de la nueva prueba que respondió al último pedido (null si todavía nadie la probó).
             (select e.resultado from revalidaciones rv left join ejecuciones e on e.id = rv.ejecucion_id
               where rv.incidencia_id = i.id and rv.cancelada_at is null order by rv.solicitada_at desc limit 1) as ultima_revalidacion,
-            coalesce(${DE_LA_PERSONA("i.reportada_por_relevador_id", "$1")}
+            coalesce(${LO_SIGUE("i.reportada_por_relevador_id", "$1")}
                      or exists (select 1 from vinculadas v join ejecuciones e on e.id = v.ejecucion_id
-                                 where v.incidencia_id = i.id and ${DE_LA_PERSONA("e.relevador_id", "$1")})
+                                 where v.incidencia_id = i.id and ${LO_SIGUE("e.relevador_id", "$1")})
                      -- Quien la volvió a probar también la sigue.
                      or exists (select 1 from revalidaciones rv join ejecuciones e on e.id = rv.ejecucion_id
-                                 where rv.incidencia_id = i.id and ${DE_LA_PERSONA("e.relevador_id", "$1")})
-                     or exists (select 1 from msj where msj.incidencia_id = i.id and ${DE_LA_PERSONA("msj.relevador_id", "$1")}), false) as mio,
+                                 where rv.incidencia_id = i.id and ${LO_SIGUE("e.relevador_id", "$1")})
+                     or exists (select 1 from msj where msj.incidencia_id = i.id and ${LO_SIGUE("msj.relevador_id", "$1")}), false) as mio,
             greatest((select max(msj.creado_at) from msj where msj.incidencia_id = i.id and msj.autor = 'equipo'),
                      (select max(ev.creado_at) from incidencia_eventos ev
                        where ev.incidencia_id = i.id and ev.tipo in ('creada', 'estado', 'solucion'))) as ultima_equipo,
@@ -151,8 +151,8 @@ async function sugerencias(q: Consulta, relevadorId: string | null, numero: numb
   return q<FilaBase & { estado: EstadoSugerencia }>(
     `select s.id, s.numero, null::text as prueba, s.titulo, m.nombre as modulo, s.relevador_nombre as autor, null::text as resultado,
             s.creada_at, s.estado,
-            coalesce(${DE_LA_PERSONA("s.relevador_id", "$1")}
-                     or exists (select 1 from mensajes_seguimiento x where x.sugerencia_id = s.id and ${DE_LA_PERSONA("x.relevador_id", "$1")}), false) as mio,
+            coalesce(${LO_SIGUE("s.relevador_id", "$1")}
+                     or exists (select 1 from mensajes_seguimiento x where x.sugerencia_id = s.id and ${LO_SIGUE("x.relevador_id", "$1")}), false) as mio,
             greatest((select max(x.creado_at) from mensajes_seguimiento x where x.sugerencia_id = s.id and x.autor = 'equipo'),
                      (select max(ev.creado_at) from sugerencia_eventos ev where ev.sugerencia_id = s.id)) as ultima_equipo,
             (select max(x.creado_at) from mensajes_seguimiento x where x.sugerencia_id = s.id and x.autor = 'relevador') as ultima_relevador,

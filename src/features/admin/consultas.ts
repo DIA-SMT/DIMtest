@@ -575,6 +575,11 @@ export interface RelevadorAdmin {
   unificado_en_nombre: string | null;
   unificado_por: string | null;
   unificado_at: Date | null;
+  /** Quién hace su seguimiento, si el equipo se lo pasó a otra persona (D-029). */
+  seguimiento_lo_hace: string | null;
+  seguimiento_lo_hace_nombre: string | null;
+  seguimiento_pasado_por: string | null;
+  seguimiento_pasado_at: Date | null;
 }
 
 export async function listarRelevadores(q: Consulta): Promise<RelevadorAdmin[]> {
@@ -586,8 +591,11 @@ export async function listarRelevadores(q: Consulta): Promise<RelevadorAdmin[]> 
               + (select count(*)::int from mensajes_seguimiento m where m.relevador_id = r.id) as sugerencias,
             (select max(e.creada_at) from ejecuciones e where e.relevador_id = r.id) as ultima_ejecucion,
             (count(*) over (partition by r.nombre_clave))::int as homonimos,
-            r.unificado_en, p.nombre as unificado_en_nombre, r.unificado_por, r.unificado_at
-       from relevadores r left join relevadores p on p.id = r.unificado_en
+            r.unificado_en, p.nombre as unificado_en_nombre, r.unificado_por, r.unificado_at,
+            r.seguimiento_lo_hace, sg.nombre as seguimiento_lo_hace_nombre, r.seguimiento_pasado_por, r.seguimiento_pasado_at
+       from relevadores r
+       left join relevadores p on p.id = r.unificado_en
+       left join relevadores sg on sg.id = r.seguimiento_lo_hace
       order by r.ultimo_ingreso_at desc`,
   );
 }

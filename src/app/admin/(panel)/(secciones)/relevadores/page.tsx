@@ -4,9 +4,10 @@ import { Aviso, EncabezadoPagina, EstadoVacio, Tarjeta } from "@/components/ui";
 import { CLASE_BOTON_COMPACTO } from "@/components/formulario";
 import { nombresParecidos, unirNombres } from "@/domain/nombres";
 import { puede } from "@/domain/permisos";
-import { separarRelevadorAccion, verComoRelevadorAccion } from "@/features/admin/actions";
+import { devolverSeguimientoAccion, separarRelevadorAccion, verComoRelevadorAccion } from "@/features/admin/actions";
 import { listarRelevadores, type RelevadorAdmin } from "@/features/admin/consultas";
 import { BorrarRelevador } from "@/features/admin/components/borrar-relevador";
+import { PasarSeguimiento } from "@/features/admin/components/pasar-seguimiento";
 import { CLASE_TABLA, CLASE_TD, CLASE_TH, CLASE_THEAD } from "@/features/admin/components/filtros";
 import { UnificarRelevador } from "@/features/admin/components/unificar-relevador";
 import { exigirAdmin } from "@/lib/auth/admin";
@@ -27,13 +28,15 @@ export default async function Relevadores() {
   const unificados = (id: string) => filas.filter((f) => f.unificado_en === id);
   const parecidos = (r: RelevadorAdmin) => principales.filter((o) => puedenSerLaMisma(r, o));
   const conDudas = principales.filter((r) => parecidos(r).length > 0).length;
+  /** De quiénes hace el seguimiento esta persona (D-029). */
+  const sigueA = (id: string) => principales.filter((o) => o.seguimiento_lo_hace === id).map((o) => o.nombre);
 
   return (
     <div className="space-y-6">
       <EncabezadoPagina
         antetitulo="Personal de la DIM"
         titulo="Relevadores"
-        descripcion={`Cada relevador se identificó solo con nombre y apellido: es un nombre declarado, no una identidad verificada. Cada ejecución queda atada además a la sesión interna desde la que se hizo. Con «Ver su portal» ves lo mismo que esa persona, sin registrar nada.${puedeGestionar ? " Se puede borrar a quien todavía no registró pruebas, y unificar dos perfiles de la misma persona." : ""}`}
+        descripcion={`Cada relevador se identificó solo con nombre y apellido: es un nombre declarado, no una identidad verificada. Cada ejecución queda atada además a la sesión interna desde la que se hizo. Con «Ver su portal» ves lo mismo que esa persona, sin registrar nada.${puedeGestionar ? " Se puede borrar a quien todavía no registró pruebas, unificar dos perfiles de la misma persona y pasar el seguimiento de alguien a otra persona." : ""}`}
       />
       {conDudas > 0 ? (
         <Aviso tipo="advertencia" titulo="Hay perfiles que pueden ser de la misma persona">
@@ -69,6 +72,7 @@ export default async function Relevadores() {
                   const suyos = unificados(r.id);
                   const dudas = parecidos(r);
                   const total = r.ejecuciones + suyos.reduce((n, u) => n + u.ejecuciones, 0);
+                  const sigue = sigueA(r.id);
                   return [
                     <tr key={r.id} className="hover:bg-fondo">
                       <td className={`${CLASE_TD} font-semibold`}>
@@ -89,6 +93,15 @@ export default async function Relevadores() {
                           <span className="block text-xs font-normal text-texto-secundario">
                             {total === 1 ? "1 prueba" : `${total} pruebas`} entre sus {suyos.length + 1} perfiles
                           </span>
+                        ) : null}
+                        {r.seguimiento_lo_hace ? (
+                          <span className="block text-xs font-normal text-texto-secundario">
+                            Su seguimiento lo hace {r.seguimiento_lo_hace_nombre}
+                            {r.seguimiento_pasado_por ? ` (lo pasó ${r.seguimiento_pasado_por}${r.seguimiento_pasado_at ? ` el ${fechaHora(r.seguimiento_pasado_at)}` : ""})` : ""}
+                          </span>
+                        ) : null}
+                        {sigue.length ? (
+                          <span className="block text-xs font-normal text-texto-secundario">Hace también el seguimiento de {unirNombres(sigue)}</span>
                         ) : null}
                         <form action={verComoRelevadorAccion} className="mt-1.5">
                           <input type="hidden" name="id" value={r.id} />
@@ -121,6 +134,20 @@ export default async function Relevadores() {
                                   ejecuciones: o.ejecuciones + unificados(o.id).reduce((n, u) => n + u.ejecuciones, 0),
                                   sugerido: dudas.some((d) => d.id === o.id),
                                 }))}
+                            />
+                          ) : null}
+                          {r.seguimiento_lo_hace ? (
+                            <form action={devolverSeguimientoAccion}>
+                              <input type="hidden" name="id" value={r.id} />
+                              <button type="submit" className={CLASE_BOTON_COMPACTO}>
+                                Devolverle su seguimiento<span className="sr-only"> a {r.nombre}</span>
+                              </button>
+                            </form>
+                          ) : principales.length > 1 && (total > 0 || r.sugerencias > 0) ? (
+                            <PasarSeguimiento
+                              id={r.id}
+                              nombre={r.nombre}
+                              opciones={principales.filter((o) => o.id !== r.id).map((o) => ({ id: o.id, nombre: o.nombre }))}
                             />
                           ) : null}
                           {r.ejecuciones > 0 ? (
