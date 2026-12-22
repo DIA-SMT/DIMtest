@@ -187,6 +187,47 @@ export async function separarRelevador(q: Consulta, id: string): Promise<boolean
   return r.length > 0;
 }
 
+/**
+ * El seguimiento de `id` lo hace otra persona (D-029): sus observaciones, incidencias y
+ * sugerencias le aparecen a `destinoId` en «Los míos», con sus novedades. No cambia la autoría
+ * ni lo que `id` sigue viendo. Solo entre perfiles principales y distintos.
+ */
+export async function pasarSeguimiento(q: Consulta, id: string, destinoId: string, actorNombre: string): Promise<boolean> {
+  const filas = await q<{ id: string; principal: string }>(
+    `select r.id, ${PRINCIPAL()} as principal from relevadores r where r.id = any($1::uuid[]) for update`,
+    [[id, destinoId]],
+  );
+  const origen = filas.find((f) => f.id === id);
+  const destino = filas.find((f) => f.id === destinoId);
+  if (!origen || !destino || origen.principal !== origen.id || destino.principal === id) return false;
+  await q(
+    "update relevadores set seguimiento_lo_hace = $2, seguimiento_pasado_at = now(), seguimiento_pasado_por = $3 where id = $1",
+    [id, destino.principal, actorNombre],
+  );
+  return true;
+}
+
+/** Deshace el pase: el seguimiento vuelve a ser solo de quien lo abrió (D-029). */
+export async function devolverSeguimiento(q: Consulta, id: string): Promise<boolean> {
+  const r = await q(
+    "update relevadores set seguimiento_lo_hace = null, seguimiento_pasado_at = null, seguimiento_pasado_por = null where id = $1 and seguimiento_lo_hace is not null returning id",
+    [id],
+  );
+  return r.length > 0;
+}
+
+/** De quiénes sigue esta persona el seguimiento, además del suyo (D-029). */
+export async function seguimientosRecibidos(q: Consulta, relevadorId: string): Promise<string[]> {
+  const filas = await q<{ nombre: string }>(
+    `select r.nombre from relevadores r
+      where r.unificado_en is null and r.seguimiento_lo_hace is not null
+        and ${PRINCIPAL_DE("r.seguimiento_lo_hace")} = ${PRINCIPAL_DE("$1")}
+      order by r.nombre`,
+    [relevadorId],
+  );
+  return filas.map((f) => f.nombre);
+}
+
 export type BorradoRelevador =
   | { tipo: "borrado"; sesiones: number }
   | { tipo: "con_pruebas"; ejecuciones: number }

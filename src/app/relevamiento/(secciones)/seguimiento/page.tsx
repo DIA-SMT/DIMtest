@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, MessagesSquare } from "lucide-react";
 import { EstadoVacio } from "@/components/ui";
-import { primerNombre } from "@/domain/nombres";
+import { primerNombre, unirNombres } from "@/domain/nombres";
 import { InsigniaEstadoExpediente, InsigniaNovedad, InsigniaTipoExpediente } from "@/features/seguimiento/components/insignias";
+import { seguimientosRecibidos } from "@/features/relevamiento/servicio";
 import { listarExpedientes } from "@/features/seguimiento/servicio";
 import { relevadorParaMirar } from "@/lib/auth/relevador";
 import { conBase } from "@/lib/db";
@@ -26,7 +27,10 @@ export default async function PaginaSeguimiento({ searchParams }: { searchParams
   const sp = await searchParams;
   const ver = sp.ver === "todos" ? "todos" : "mios";
   const conTerminados = sp.terminados === "1";
-  const todos = await conBase((q) => listarExpedientes(q, { relevadorId: relevador.relevadorId }));
+  const [todos, deOtros] = await conBase(async (q) => [
+    await listarExpedientes(q, { relevadorId: relevador.relevadorId }),
+    await seguimientosRecibidos(q, relevador.relevadorId),
+  ] as const);
   const mios = todos.filter((e) => e.mio);
   const base = ver === "todos" ? todos : mios;
   const terminados = base.filter((e) => e.estado.terminado).length;
@@ -48,6 +52,11 @@ export default async function PaginaSeguimiento({ searchParams }: { searchParams
           {primerNombre(relevador.nombre)}, cada prueba que marcaste en amarillo o rojo y cada sugerencia tiene acá su historia: qué decidió el equipo de la DIA, qué
           corrigió, quién la volvió a probar y qué se respondió. Podés escribir en cualquiera.
         </p>
+        {deOtros.length ? (
+          <p className="text-sm text-texto-secundario">
+            En «Los míos» también está lo de <strong className="text-texto">{unirNombres(deOtros)}</strong>: el equipo te pasó su seguimiento.
+          </p>
+        ) : null}
       </header>
 
       <nav aria-label="Qué mostrar" className="flex flex-wrap items-center gap-2">
