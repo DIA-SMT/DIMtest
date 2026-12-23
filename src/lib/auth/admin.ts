@@ -21,8 +21,7 @@ export interface UsuarioAdmin {
 
 export const leerAdmin = cache(async (): Promise<UsuarioAdmin | null> => {
   const datos = await verificar<DatosSesionAdmin>("admin", (await cookies()).get(COOKIE.admin)?.value);
-  if (!datos?.sub || typeof datos.sv !== "number" || typeof datos.inicio !== "number") return null;
-  if (Date.now() / 1000 - datos.inicio > DURACION.adminMaximo) return null;
+  if (!datos?.sub || typeof datos.sv !== "number") return null;
   const filas = await conBase((q) =>
     q<{ id: string; usuario: string; nombre: string; rol: string; debe_cambiar_clave: boolean }>(
       `select id, usuario, nombre, rol, debe_cambiar_clave from usuarios_admin
@@ -53,9 +52,8 @@ export async function adminConPermiso(permiso: Permiso): Promise<UsuarioAdmin | 
 }
 
 export async function emitirSesionAdmin(usuarioId: string, sesionVersion: number) {
-  const inicio = Math.floor(Date.now() / 1000);
-  const token = await firmar("admin", { sub: usuarioId, sv: sesionVersion, inicio }, DURACION.admin);
-  (await cookies()).set(COOKIE.admin, token, opcionesCookie(DURACION.adminMaximo));
+  const token = await firmar("admin", { sub: usuarioId, sv: sesionVersion }, DURACION.admin);
+  (await cookies()).set(COOKIE.admin, token, opcionesCookie(DURACION.admin));
 }
 
 export async function borrarSesionAdmin() {

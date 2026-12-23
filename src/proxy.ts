@@ -4,8 +4,8 @@ import { COOKIE, DURACION, firmar, opcionesCookie, verificar, type DatosSesionAd
 /**
  * El proxy NO es la barrera (cada página y acción vuelve a pedir la sesión). Hace dos cosas:
  *  1. Redirige por comodidad a quien llega sin sesión al panel o al portal.
- *  2. Renueva las sesiones mientras se usan: administración vence a las 12 horas del
- *     ingreso (D-020); el relevador, a los 30 días sin usar.
+ *  2. Renueva las sesiones mientras se usan: administración no se cierra sola
+ *     (D-030: 400 días sin usar); el relevador, a los 30 días sin usar.
  */
 export async function proxy(pedido: NextRequest) {
   const { pathname } = pedido.nextUrl;
@@ -14,8 +14,7 @@ export async function proxy(pedido: NextRequest) {
     if (pathname === "/admin/ingresar") return NextResponse.next();
     const token = pedido.cookies.get(COOKIE.admin)?.value;
     const datos = await verificar<DatosSesionAdmin>("admin", token);
-    const ahora = Math.floor(Date.now() / 1000);
-    if (!datos || ahora - datos.inicio > DURACION.adminMaximo) {
+    if (!datos) {
       // Los archivos de informes y evidencias responden 401 por su cuenta.
       if (pathname.startsWith("/admin/informes/")) return NextResponse.next();
       const url = pedido.nextUrl.clone();
@@ -26,9 +25,10 @@ export async function proxy(pedido: NextRequest) {
     }
     const respuesta = NextResponse.next();
     // Renovar si pasaron más de 5 minutos desde la última firma.
+    const ahora = Math.floor(Date.now() / 1000);
     if (datos.iat && ahora - datos.iat > 300) {
-      const nuevo = await firmar("admin", { sub: datos.sub, sv: datos.sv, inicio: datos.inicio }, DURACION.admin);
-      respuesta.cookies.set(COOKIE.admin, nuevo, opcionesCookie(DURACION.adminMaximo));
+      const nuevo = await firmar("admin", { sub: datos.sub, sv: datos.sv }, DURACION.admin);
+      respuesta.cookies.set(COOKIE.admin, nuevo, opcionesCookie(DURACION.admin));
     }
     return respuesta;
   }

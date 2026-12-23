@@ -4,6 +4,18 @@ Registro de por qué el sistema es como es. **Las más nuevas van arriba.** Nunc
 
 ---
 
+## D-030 · La sesión del panel no se cierra sola (excepción al estándar 03)
+
+**Fecha:** 2026-12-23 · **Pidió:** DIA · **Reemplaza:** D-020 (12 horas desde el ingreso)
+
+**Contexto.** Con las 12 horas de D-020, el equipo tenía que volver a ingresar todos los días.
+
+**Decisión.** La sesión del panel no tiene un máximo desde el ingreso. Se renueva con el uso y solo vence después de 400 días sin entrar, que es lo máximo que los navegadores guardan una cookie. Se termina con «Cerrar sesión», al cambiar la contraseña o al desactivar a la persona (`sesion_version`). El límite de intentos y la sesión de los relevadores (30 días, D-002) no cambian.
+
+**Consecuencias.** Quien use una computadora donde alguien dejó el panel abierto entra con esa cuenta. En una compartida hay que usar «Cerrar sesión»; si se pierde un equipo, cambiar la contraseña o desactivar a la persona corta el acceso.
+
+---
+
 ## D-029 · El equipo puede pasar el seguimiento de un relevador a otro
 
 **Fecha:** 2026-12-22 · **Pidió:** DIM (Karina Rubio, por el grupo de implementación)
