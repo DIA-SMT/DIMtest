@@ -19,10 +19,11 @@ export const DURACION = {
   relevador: 30 * 24 * 3600,
   /** Qué relevadores ingresaron desde este dispositivo, para reconocerlos sin preguntar. */
   dispositivo: 365 * 24 * 3600,
-  /** Administración: 12 horas, una jornada, sin corte por inactividad… */
-  admin: 12 * 3600,
-  /** …y 12 horas como máximo desde el ingreso (D-020, excepción al estándar DIA 03 §3). */
-  adminMaximo: 12 * 3600,
+  /**
+   * Administración: no se cierra sola (D-030, excepción al estándar DIA 03 §3). Se renueva al
+   * usar; 400 días es lo máximo que los navegadores guardan una cookie.
+   */
+  admin: 400 * 24 * 3600,
   /** Mirar el portal como un relevador (D-025). */
   vista: 2 * 3600,
 } as const;
@@ -74,8 +75,6 @@ export interface DatosSesionAdmin extends JWTPayload {
   sub: string;
   /** sesion_version del usuario al ingresar: si cambia, la sesión deja de valer. */
   sv: number;
-  /** Momento del ingreso (segundos), para el máximo de 10 horas. */
-  inicio: number;
 }
 
 /** «Ver como» (D-025): a quién mira el equipo y quién del equipo mira. */
